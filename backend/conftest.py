@@ -1,0 +1,152 @@
+"""Shared test setup. Every test database gets the same system setup data as a real installation."""
+import os
+
+os.environ.setdefault("DEBUG", "1")
+os.environ.setdefault("FACE_ADAPTER", "fake")
+os.environ["REDIS_URL"] = ""
+
+import datetime  # noqa: E402
+from decimal import Decimal  # noqa: E402
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(scope="session")
+def django_db_modify_db_settings_xdist_suffix(request):
+    from django.conf import settings
+
+    suffix = getattr(request.config, "workerinput", {}).get("workerid", "")
+    for alias in ("default", "practice"):
+        base = settings.DATABASES[alias]["NAME"]
+        settings.DATABASES[alias].setdefault("TEST", {})["NAME"] = f"test_{base}{'_' + suffix if suffix else ''}"
+
+
+@pytest.fixture(scope="session")
+def django_db_setup(django_db_setup, django_db_blocker):
+    from core.db import use_db
+    from seed.system import run
+
+    with django_db_blocker.unblock():
+        for alias in ("default", "practice"):
+            with use_db(alias):
+                run()
+
+
+@pytest.fixture(autouse=True)
+def _files(settings, tmp_path):
+    settings.MEDIA_ROOT = str(tmp_path)
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
+D = datetime.date
+
+
+class World:
+    """A small company to test with. Monday 2 November 2026 is an ordinary working day."""
+
+    def __init__(self):
+        from org.models import Company, Department, Designation, EmployeeCategory, Grade, HolidayCalendar, Site, State
+        from payroll.models import PayCycle, SalaryStructure
+        from workforce.models import AttendancePolicy, LeavePolicy, LeaveType, Shift, ShiftAssignment
+
+        self.tn = State.objects.get(code="TN")
+        self.company = Company.objects.create(code="ALP", name="Alpha", legal_name="Alpha Private Limited", employee_code_prefix="ALP")
+        self.other = Company.objects.create(code="BET", name="Beta", employee_code_prefix="BET")
+        self.site = Site.objects.create(code="S1", name="Site one", company=self.company, state=self.tn)
+        self.site2 = Site.objects.create(code="S2", name="Site two", company=self.company, state=self.tn)
+        self.other_site = Site.objects.create(code="S3", name="Site three", company=self.other, state=self.tn)
+        self.department = Department.objects.create(code="OPS", name="Operations")
+        self.grade = Grade.objects.create(code="G1", name="Grade 1", notice_days=30, probation_months=6)
+        self.designation = Designation.objects.create(code="ENG", name="Engineer", grade=self.grade)
+        self.monthly = EmployeeCategory.objects.create(code="STAFF", name="Staff")
+        self.daily = EmployeeCategory.objects.create(code="DAILY", name="Daily wage", pay_basis="daily")
+        self.cycle = PayCycle.objects.create(code="SITE", name="1st to last day", start_day=1)
+        self.corporate = PayCycle.objects.create(code="CORP", name="26th to 25th", start_day=26)
+        self.structure = SalaryStructure.objects.create(name="Test")
+        self.shift = Shift.objects.create(code="DAY", name="Day", start=datetime.time(9), end=datetime.time(18), break_minutes=60)
+        self.night = Shift.objects.create(code="NIGHT", name="Night", start=datetime.time(22), end=datetime.time(6), break_minutes=0)
+        self.assignment = ShiftAssignment.objects.create(shift=self.shift, start=D(2020, 1, 1), week_offs=[6])
+        self.policy = AttendancePolicy.objects.create(name="Default")
+        self.calendar = HolidayCalendar.objects.create(code="TN", name="Tamil Nadu")
+        self.leave = LeaveType.objects.create(code="CL", name="Casual leave")
+        self.leave_policy = LeavePolicy.objects.create(leave_type=self.leave, days_per_year=12, allow_negative=0)
+        self.unpaid = LeaveType.objects.create(code="LWP", name="Unpaid leave", kind="unpaid", paid=False)
+        LeavePolicy.objects.create(leave_type=self.unpaid, days_per_year=0, accrual="none")
+        self.n = 0
+
+    def employee(self, joined=D(2020, 1, 1), amounts=None, bank=True, **kw):
+        from payroll.models import EmployeeSalary
+        from people.models import BankAccount, Employee
+        from people.services import open_job
+
+        self.n += 1
+        values = dict(code=f"E{self.n:03d}", first_name=f"Person{self.n}", joined_on=joined, company=self.company, site=self.site, department=self.department, designation=self.designation, grade=self.grade, category=self.monthly, pay_cycle=self.cycle,
+                      pan="ABCDE1234F", uan="100000000001", esi_number="1", gender="male", birth_date=D(1990, 1, 1))
+        e = Employee.objects.create(**values | kw)
+        open_job(e)
+        if amounts != {}:
+            EmployeeSalary.objects.create(employee=e, structure=self.structure, start=joined, annual_ctc=360000, amounts=amounts or {"BASIC": "20000", "HRA": "8000", "SPECIAL": "2000"},
+                                          daily_rate=Decimal((amounts or {}).get("BASIC", 0)) if (kw.get("category") or self.monthly).pay_basis == "daily" else 0)
+        if bank:
+            BankAccount.objects.create(employee=e, bank_name="Test Bank", account_holder=e.name, account_number="123456789012", ifsc="TEST0000001", effective_from=joined)
+        return e
+
+    def user(self, employee=None, *roles, username=None, companies=None, sites=None, everywhere=False):
+        from core.models import Role, User, UserRole
+
+        self.n += 1
+        u = User.objects.create_user(username=username or f"u{self.n}", full_name=employee.name if employee else f"User {self.n}", password="pass", employee=employee)
+        for key in roles or ("employee",):
+            r = UserRole.objects.create(user=u, role=Role.objects.get(key=key), all_companies=everywhere or key in ("hr_head", "management"))
+            r.companies.set(companies or [])
+            r.sites.set(sites or [])
+        return u
+
+    def attend(self, e, start, end, absent=(), minutes=None):
+        """Punches in at 09:00 and out at 18:00 on working days, then calculates attendance."""
+        from core.dates import at, days
+        from workforce.engine import calculate
+        from workforce.models import Punch
+
+        rows = []
+        for d in days(start, end):
+            if d.weekday() != 6 and d not in absent and e.joined_on <= d and (not e.left_on or d <= e.left_on):
+                rows += [Punch(employee=e, at=at(d, datetime.time(h), "Asia/Kolkata"), direction=x, source="web") for h, x in ((9, "in"), (18, "out"))]
+        Punch.objects.bulk_create(rows)
+        calculate([e.pk], start, end)
+
+    def run(self, start, end, cycle=None, company=None):
+        from payroll.engine import calculate
+        from payroll.models import PayrollRun
+
+        run = PayrollRun.objects.create(pay_cycle=cycle or self.cycle, company=company or self.company, start=start, end=end, pay_date=end)
+        return calculate(run, self.preparer)
+
+    def lock(self, run):
+        """Through the real steps, by different people. The automation rule locks the run once it is approved."""
+        from payroll import process
+
+        process.verify(run, self.preparer)
+        process.approve(run, self.approver)
+        run.refresh_from_db()
+        assert run.status == "locked", run.status
+        return run
+
+    def pay(self, e, start, end, absent=(), **kw):
+        self.attend(e, start, end, absent)
+        return self.run(start, end, **kw)
+
+
+@pytest.fixture
+def w(db):
+    x = World()
+    x.preparer, x.approver = x.user(None, "payroll", everywhere=True), x.user(None, "hr_head")
+    return x
+
+
+def lines(run, e):
+    slip = run.payslips.get(employee=e)
+    out = {}
+    for x in slip.lines.all():
+        out[x.code] = out.get(x.code, Decimal(0)) + x.amount
+    return out
