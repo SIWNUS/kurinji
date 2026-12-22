@@ -199,7 +199,7 @@ class WorkflowInstance(Base):
     resource = models.CharField(max_length=80)
     object_id = models.BigIntegerField()
     title = models.CharField(max_length=250)
-    summary = models.JSONField(default=dict)
+    summary = models.JSONField(default=list)
     requester = models.ForeignKey(User, models.PROTECT, null=True, related_name="requests")
     subject = models.ForeignKey("people.Employee", models.CASCADE, null=True, related_name="+")
     status = models.CharField(max_length=20, choices=choices("pending", "approved", "returned", "rejected", "withdrawn"), default="pending", db_index=True)

@@ -13,7 +13,7 @@ from .db import atomic
 from .errors import Problem
 from .fields import EncryptedField
 from .models import Document
-from .resources import BY_MODEL, REGISTRY
+from .resources import BY_MODEL, REGISTRY, low
 from .serializers import serializer_for
 
 LOOKUPS = {"gte", "lte", "gt", "lt", "in", "isnull", "icontains", "ne"}
@@ -104,8 +104,10 @@ def check_links(r, values, access, obj, action):
                 continue
             if name == r.emp_path:
                 continue  # checked against the scope of this action below
+            if name in r.colleague_fields and access.user.employee_id and item.status in ("active", "on_notice"):
+                continue  # everyone can already see colleagues in the directory
             if not access.filter(target, "view").filter(pk=item.pk).exists():
-                raise Problem(f"Choose a {target.label.lower()} from the list.", name)
+                raise Problem(f"Choose a {low(target.label)} from the list.", name)
 
 
 def check_place(r, obj, access, action):
@@ -138,6 +140,11 @@ def save(r, user, data, obj=None, submit=True, action=None):
     ser.is_valid(raise_exception=True)
     values = dict(ser.validated_data)
     emp = values.get(r.emp_path) if r.emp_path else None
+    if emp is None and r.emp_path and "__" in r.emp_path:  # a part of another record, such as a proof of a declaration
+        first, *rest = r.emp_path.split("__")
+        emp = values.get(first)
+        for step in rest:
+            emp = getattr(emp, step, None)
     emp_id = emp.pk if emp is not None else (r.employee_of(obj) if obj is not None and r.emp_path is not None else None)
     own = not access.beyond_own(r, action) or (emp_id is not None and emp_id in access.own_ids)
     if own:

@@ -143,7 +143,7 @@ class Runs(Resource):
     sensitive = {"totals": "salary"}
     children = (("payslips", "run"), ("payroll-exceptions", "run"), ("payments", "payslip__run"), ("journals", "run"))
     actions = [Action("calculate", "Calculate", calc, "process", when=lambda r: r.status in ("draft", "simulated") and r.kind == "regular", primary=True), Action("verify", "Verify", act(process.verify, "Verified. It now needs approval."), "process", when=lambda r: r.status == "simulated", primary=True),
-               Action("approve", "Approve", act(process.approve, "Approved."), "approve", when=lambda r: r.status == "verified", primary=True, help="Someone other than the person who prepared it."), Action("send-back", "Send back", back, "process", [F("reason", "longtext", required=True)], when=lambda r: r.status in ("verified", "approved")),
+               Action("approve", "Approve", act(process.approve, "Approved."), "approve", when=lambda r: r.status == "verified", who=lambda r, u: r.prepared_by_id != u.pk, primary=True, help="Someone other than the person who prepared it."), Action("send-back", "Send back", back, "process", [F("reason", "longtext", required=True)], when=lambda r: r.status in ("verified", "approved")),
                Action("lock", "Lock", act(process.lock, "Locked. Payslips can no longer change."), "approve", when=lambda r: r.status == "approved", primary=True, danger=True), Action("publish", "Publish payslips", act(process.publish, "Payslips are visible to employees."), "process", when=lambda r: r.status in ("locked", "paid") and not r.published_at and r.kind == "regular")]
 
     def clean(self, obj, user, created):
@@ -568,7 +568,7 @@ class Settlements(Resource):
     grants = {"employee": "own:v", "hr_exec": "scope:vp", "payroll": "scope:vuxpa", "hr_head": "all:vuxpa"}
     sensitive = dict.fromkeys(("lines", "payable", "recoverable", "net"), "salary")
     computed = {"age": ("Days since last day", "int", lambda s: (timezone.localdate() - s.exit.last_day).days if s.exit.last_day and s.status != "paid" else None)}
-    actions = [Action("calculate", "Calculate", s_calc, "process", when=lambda s: s.status == "draft", primary=True), Action("verify", "Verify", s_verify, "process", when=lambda s: s.status == "draft", primary=True), Action("approve", "Approve", s_approve, "approve", when=lambda s: s.status == "hr_verified", primary=True),
+    actions = [Action("calculate", "Calculate", s_calc, "process", when=lambda s: s.status == "draft", primary=True), Action("verify", "Verify", s_verify, "process", when=lambda s: s.status == "draft", primary=True), Action("approve", "Approve", s_approve, "approve", when=lambda s: s.status == "hr_verified", who=lambda s, u: s.prepared_by_id != u.pk, primary=True),
                Action("send-back", "Send back", s_back, "process", [F("reason", required=True)], when=lambda s: s.status == "hr_verified"), Action("pay", "Record payment", s_pay, "approve", [F("paid_on", "date", required=True), F("reference", required=True)], when=lambda s: s.status == "approved", primary=True)]
 
     def prepare(self, qs):
@@ -615,11 +615,12 @@ def _cutoff(a, b):
 
 @action("remind_approvers", "Remind everyone with approvals waiting")
 def _remind(obj, rule, url, extra):
+    from core.conditions import fill
     from core.models import User, WorkflowTask
     from core.notify import notify
 
     people = User.objects.filter(tasks__in=WorkflowTask.objects.filter(status="open", instance__subject__company=obj)).distinct()
-    notify(people, rule.subject or "Finish your approvals before payroll closes", rule.message, "/approvals", "approval")
+    notify(people, fill(rule.subject or "Finish your approvals before payroll closes", obj, extra), fill(rule.message, obj, extra), "/approvals", "approval")
     return f"{people.count()} people"
 
 

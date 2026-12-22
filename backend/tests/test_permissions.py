@@ -89,7 +89,7 @@ def test_wide_roles_see_everything_in_their_scope(as_role, role):
             with use_db("practice"):
                 every = r.queryset().count()
             got = c.get(f"/api/r/{key}/").json()["count"]
-            assert got == every or key in ("audit", "letters", "ai-usage") or (role, key) == ("payroll", "tickets"), f"{role} sees {got} of {every} {key}"
+            assert got == every or key in ("audit", "letters", "ai-usage") or (role == "payroll" and key in ("tickets", "ticket-messages")), f"{role} sees {got} of {every} {key}"
             n += every > 0
     assert n > 10
 

@@ -316,7 +316,7 @@ class Letters(Resource):
         own = Q(employee__in=access.own_ids) if access.own_ids else Q(candidate=access.candidate_id) if access.candidate_id else Q(pk__in=[])
         shown = own & ~Q(status="draft")
         if access.beyond_own(self, action):
-            others = Q() if access.has_role("hr_head") else Q(restricted=False)
+            others = Q(pk__isnull=False) if access.has_role("hr_head") else Q(restricted=False)  # an empty Q is dropped by “or”
             if not access.sees("salary"):
                 others &= ~Q(template__key__in=PAY_LETTERS)
                 if access.can("offers", "view"):

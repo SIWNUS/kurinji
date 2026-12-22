@@ -17,7 +17,7 @@ from .conditions import OPS
 from .db import in_practice
 from .errors import Problem
 from .models import APPROVERS, SCOPES, Guide, ImportJob, Notification, PushSubscription, Role, RolePermission, SetupTask, WorkflowTask
-from .resources import MODULES, REGISTRY
+from .resources import MODULES, REGISTRY, low
 from .views_auth import docs
 
 MODULE = dict(MODULES)
@@ -93,7 +93,7 @@ def task_out(t):
     if kind and kind.fields:
         obj = workflow.target(i)
         editable = [{**r.field_meta(n), "value": getattr(obj, n)} for n in kind.fields]
-    return {"id": t.pk, "key": i.key, "kind": kind.label if kind else i.key, "title": i.title, "summary": i.summary, "requester": str(i.requester or "System"), "about": i.subject.name if i.subject else "", "step": t.name, "note": t.note,
+    return {"id": t.pk, "key": i.key, "kind": kind.label if kind else i.key, "title": i.title, "summary": i.summary if isinstance(i.summary, list) else [list(x) for x in i.summary.items()], "requester": str(i.requester or "System"), "about": i.subject.name if i.subject else "", "step": t.name, "note": t.note,
             "due_at": t.due_at, "overdue": bool(t.due_at and t.due_at < timezone.now()), "asked_at": i.created_at, "resource": i.resource, "object": i.object_id, "fields": editable, "steps": workflow.timeline(i.resource, i.object_id)[0]["steps"] if i else []}
 
 
@@ -532,11 +532,11 @@ class GuideView(APIView):
         if r and (access.can(r) or access.can(r, "create")):  # every list screen has help, even before anyone writes a guide for it
             steps = ["Search or filter the list to find a record.", "Open a row to see its details, history and approvals."]
             if access.can(r, "create") and r.creatable:
-                steps.append(f"Press “New” to add a {r.label.lower()}." + (" It goes to the approver by itself." if r.workflow else ""))
+                steps.append(f"Press “Add {low(r.label)}”." + (" It goes to the approver by itself." if r.workflow else ""))
             if access.can(r, "export"):
                 steps.append("Press “Export” for Excel, CSV or PDF. The file has only what you may see.")
             steps += [f"“{a.label}”: {a.help}" for a in r.actions if a.help and access.can(r, a.perm)]
-            return Response({"title": r.label_plural, "purpose": r.help or f"See and manage {r.label_plural.lower()}.", "steps": steps, "mistakes": ["A sent request cannot be edited. Withdraw it, then change it."] if r.workflow else [], "highlights": [{"control": "new", "text": f"Add a {r.label.lower()} here."}, {"control": "search", "text": "Type any part of a name or code."}, {"control": "export", "text": "Download the list."}], "id": None})
+            return Response({"title": r.label_plural, "purpose": r.help or f"See and manage {low(r.label_plural)}.", "steps": steps, "mistakes": ["A sent request cannot be edited. Withdraw it, then change it."] if r.workflow else [], "highlights": [{"control": "new", "text": f"Add a {low(r.label)} here."}, {"control": "search", "text": "Type any part of a name or code."}, {"control": "export", "text": "Download the list."}], "id": None})
         return Response({"title": "Help", "purpose": "Search the help articles, or ask HR.", "steps": [], "mistakes": [], "highlights": [], "id": None})
 
 

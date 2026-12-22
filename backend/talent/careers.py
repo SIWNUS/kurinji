@@ -86,7 +86,7 @@ def limited(request, name, most, seconds=3600):
 
 def base(request, **kw):
     s = Setting.objects.filter(key="careers").first()
-    return {"product": settings.PRODUCT_NAME, "site_url": settings.SITE_URL, "heading": (s.value.get("heading") if s else "") or "Work with us", "intro": (s.value.get("intro") if s else "") or "Open jobs across our companies, plants and project sites.", **kw}
+    return {"product": settings.PRODUCT_NAME, "site_url": settings.SITE_URL, "heading": (s.value.get("title") if s else "") or "Work with us", "intro": (s.value.get("intro") if s else "") or "Open jobs across our companies, plants and project sites.", **kw}
 
 
 def jobs_page(request):

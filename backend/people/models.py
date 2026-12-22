@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 from core.fields import EncryptedField, Money, choices, mask
 from core.models import Base, Requestable
@@ -277,7 +278,7 @@ class Asset(Base):
 
 class AssetAllocation(EmployeeChild):
     asset = models.ForeignKey(Asset, models.PROTECT, related_name="allocations")
-    issued_on = models.DateField()
+    issued_on = models.DateField(default=timezone.localdate)
     acknowledged_at = models.DateTimeField(null=True, blank=True, editable=False)
     returned_on = models.DateField(null=True, blank=True)
     condition = models.CharField(max_length=20, choices=choices("good", "damaged", "lost"), default="good")

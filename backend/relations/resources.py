@@ -231,7 +231,8 @@ class Cases(Resource):
     filters = ("kind", "status")
     deletable = False
     grants = {"employee": "own:vc", "hr_exec": "own:v", "hr_head": "all:vcuxp"}
-    staff_fields = ("investigator", "due", "decision", "action", "appeal_outcome", "about", "raised_by")
+    staff_fields = ("investigator", "due", "decision", "action", "appeal_outcome", "raised_by")
+    colleague_fields = ("about",)
     readonly = ("status", "decision", "action", "appeal_outcome", "investigator")
     children = (("case-entries", "case"),)
     actions = [Action("entry", "Add to the case", add_entry, "view", [F("kind", "choice", options=["evidence", "statement", "finding", "response", "note"], required=True), F("body", "longtext", "Details", True), F("file", "file")], when=lambda c: c.status != "closed", primary=True),

@@ -88,8 +88,9 @@ def test_requisition_to_joining(web, w, monkeypatch):
     hr = w.user(None, "hr_exec", everywhere=True)
     m = web(u_head)
     req = m.send("post", "r/requisitions/", {"title": "Site engineer", "company": w.company.pk, "site": w.site.pk, "department": w.department.pk, "designation": w.designation.pk, "openings": 1, "reason": "new_position", "justification": "New site", "needed_by": str(today + DAY * 60)})
+    top = w.user(None, "management")
     for _ in range(4):
-        approve_all(web, None, u_boss, hr, hr_head)
+        approve_all(web, None, u_boss, hr, w.preparer, hr_head, top)
     from talent.models import Application, Job, Offer, Requisition
 
     assert Requisition.objects.get(pk=req["id"]).status == "approved"

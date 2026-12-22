@@ -32,6 +32,19 @@ MODULES = [
 ]
 
 
+SHORT_FORMS = re.compile(r"\b(hr|pf|esi|pan|uan|tan|kpi|kra|ai|ctc|lop|sla|url|lwf|tds|id|ifsc|80c|80d|mfa|eps|edli|gst|ot)\b", re.I)
+
+
+def words(name):
+    """A field name as a label. Short forms such as PF and TDS are written in capitals."""
+    return SHORT_FORMS.sub(lambda m: m[0].upper(), name.replace("_", " ").capitalize())
+
+
+def low(label):
+    """A label inside a sentence. HR and other short forms stay in capitals."""
+    return label[:1].lower() + label[1:] if label[1:2].islower() else label
+
+
 @dataclass
 class F:
     """An input asked for by an action."""
@@ -45,8 +58,8 @@ class F:
     help: str = ""
 
     def meta(self):
-        return {"name": self.name, "type": self.type, "label": self.label or self.name.replace("_", " ").capitalize(), "required": self.required,
-                "options": [o if isinstance(o, (list, tuple)) else [o, str(o).replace("_", " ").capitalize()] for o in self.options], "target": self.target, "help": self.help}
+        return {"name": self.name, "type": self.type, "label": self.label or words(self.name), "required": self.required,
+                "options": [o if isinstance(o, (list, tuple)) else [o, words(str(o))] for o in self.options], "target": self.target, "help": self.help}
 
     def clean(self, value):
         if value in (None, "", []):
@@ -84,6 +97,7 @@ class Action:
     danger: bool = False
     help: str = ""
     primary: bool = False
+    who: Any = None  # hides the button from people the action would refuse, such as the preparer; the action itself still checks
 
     def meta(self):
         return {"name": self.name, "label": self.label, "fields": [f.meta() for f in self.fields], "danger": self.danger, "help": self.help, "primary": self.primary}
@@ -109,6 +123,7 @@ class Resource:
     readonly: tuple = ()
     staff_fields: tuple = ()  # only writable for somebody else's record
     sensitive: dict = {}
+    colleague_fields: tuple = ()  # links where anyone in the directory may be chosen
     computed: dict = {}  # name -> (label, type, function)
     search: tuple = ()
     filters: tuple = ()
@@ -129,8 +144,10 @@ class Resource:
 
     def __init__(self):
         m = self.model
-        self.label = self.label or str(m._meta.verbose_name).capitalize()
-        self.label_plural = self.label_plural or re.sub(r"(?<=[^aeiou])ys$", "ies", f"{self.label}s" if self.label != str(m._meta.verbose_name).capitalize() else str(m._meta.verbose_name_plural).capitalize())
+        if m.__str__ is models.Model.__str__:
+            m.__str__ = lambda obj: f"{words(str(obj._meta.verbose_name))} {obj.pk}"
+        self.label = self.label or words(str(m._meta.verbose_name))
+        self.label_plural = self.label_plural or re.sub(r"(?<=[^aeiou])ys$", "ies", f"{self.label}s" if self.label != words(str(m._meta.verbose_name)) else words(str(m._meta.verbose_name_plural)))
         names = [f.name for f in m._meta.get_fields() if (getattr(f, "concrete", False) or f.many_to_many) and not f.auto_created]
         self.field_names = ["id"] + [n for n in names if n not in ("id", "created_by", "updated_at", *self.exclude)]
         self.fields = {n: m._meta.get_field(n) for n in self.field_names}
@@ -197,7 +214,7 @@ class Resource:
         return {n for n, cls in self.sensitive.items() if not access.sees(cls, emp)}
 
     def out(self, obj, access, names=None):
-        hidden = self.hidden_fields(access, obj) if self.sensitive else ()
+        hidden = self.hidden_fields(access, obj)
         d: dict[str, Any] = {"id": obj.pk, "_label": str(obj)}
         for n in names or [*self.field_names, *self.computed]:
             if n == "id" or n in hidden:
@@ -226,7 +243,7 @@ class Resource:
         return d
 
     def available_actions(self, obj, access):
-        return [a for a in self.all_actions if not a.collection and access.can(self, a.perm) and (a.when is None or a.when(obj))]
+        return [a for a in self.all_actions if not a.collection and access.can(self, a.perm) and (a.when is None or a.when(obj)) and (a.who is None or a.who(obj, access.user))]
 
     @property
     def all_actions(self):
@@ -243,7 +260,7 @@ class Resource:
         if f.many_to_many or f.many_to_one or f.one_to_one:
             target = BY_MODEL.get(f.related_model)
             kind = "file" if f.related_model._meta.label == "core.Document" else "link"
-            extra = {"target": target.key if target else "", "multiple": bool(f.many_to_many)}
+            extra = {"target": target.key if target else "", "multiple": bool(f.many_to_many), **({"colleagues": True} if name in self.colleague_fields else {})}
         elif f.choices:
             kind = "choice"
             extra = {"options": [[k, str(v)] for k, v in f.choices if k != ""]}
@@ -268,8 +285,8 @@ class Resource:
             extra = {"shape": "list" if f.default is list else "object"}
         elif isinstance(f, models.TextField):
             kind = "longtext"
-        default = f.get_default() if f.has_default() and not callable(f.default) else None
-        return {"name": name, "label": str(f.verbose_name).capitalize() if f.verbose_name != f.name.replace("_", " ") else name.replace("_", " ").capitalize(),
+        default = f.get_default() if f.has_default() and (not callable(f.default) or kind == "date") else None  # a date that starts as today
+        return {"name": name, "label": words(str(f.verbose_name)),
                 "type": kind, "help": str(getattr(f, "help_text", "") or ""), "readonly": not f.editable or name in self.readonly or name in ("id", "created_at", "status") and bool(self.workflow) or name in ("id", "created_at"),
                 "required": not (getattr(f, "blank", False) or f.has_default() or getattr(f, "null", False)), "default": default,
                 "sensitive": self.sensitive.get(name), "staff": name in self.staff_fields, **extra}

@@ -97,6 +97,17 @@ class Goals(Resource):
     computed = {"score": ("Score %", "number", lambda g: g.score)}
     readonly = ("status",)
     grants = TEAM
+
+    def own_q(self, access):
+        """People also see the goals of the organisation and of their department, to link their own to them."""
+        q, e = super().own_q(access), access.user.employee
+        if e:
+            q |= Q(level="organisation", employee__company=e.company_id) | Q(level="department", employee__department=e.department_id, employee__company=e.company_id)
+        return q
+
+    def restrict(self, qs, access, action):
+        return qs if action == "view" or access.has_role("hr_exec", "hr_head") else qs.filter(employee__in=[*access.own_ids, *access.team_ids])
+
     actions = [Action("agree", "Agree this goal", agree, "update", when=lambda g: g.status == "proposed", primary=True)]
 
     def clean(self, obj, user, created):
@@ -229,6 +240,7 @@ class FeedbackResource(Resource):
     list_fields = ("appraisal", "giver", "relation", "rating", "submitted_at")
     filters = ("appraisal", "submitted_at")
     readonly = ("rating", "strengths", "improvements")
+    colleague_fields = ("giver",)
     editable = False
     grants = {"employee": "own:v", "manager": "team:vcd", "hr_exec": "scope:vcd", "hr_head": "all:vcd"}
     actions = [Action("give", "Give feedback", give, "view", [F("rating", "number", "Rating, 1 to 5", True), F("strengths", "longtext", required=True), F("improvements", "longtext", required=True)], when=lambda f: not f.submitted_at, primary=True)]
@@ -375,6 +387,8 @@ def _weights(o):
 def score_award(obj, user, data):
     if obj.employee_id == user.employee_id:
         raise Problem("You cannot score your own nomination.", code=403)
+    if not user.employee_id:
+        raise Problem("Your account is not linked to an employee record, so you cannot be a judge.", code=409)
     scores = data["scores"] if isinstance(data["scores"], dict) else {}
     total = 0
     for c in obj.category.criteria:

@@ -130,7 +130,7 @@ def submit(key, obj, user):
         definition = pick_definition(key, obj)
         inst = WorkflowInstance.objects.create(
             key=key, definition=definition, resource=kind.resource, object_id=obj.pk, title=str(obj)[:250], requester=user,
-            subject=subject_of(obj), summary=kind.summary(obj) if kind.summary else {}, created_by=user, restricted=getattr(obj, "RESTRICTED", False))
+            subject=subject_of(obj), summary=[list(x) for x in kind.summary(obj).items()] if kind.summary else [], created_by=user, restricted=getattr(obj, "RESTRICTED", False))
         obj.status = "pending"
         obj.save(update_fields=["status", "updated_at"])
         steps = [s for s in definition.steps.all() if match(obj, s.conditions)] if definition else []

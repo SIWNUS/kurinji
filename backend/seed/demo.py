@@ -280,7 +280,7 @@ class Demo:
             if u.employee_id in names:
                 self.users[names[u.employee_id]] = u
         bosses = {e.manager_id for e in self.everyone if e.manager_id}
-        links = [UserRole(user=u, role=roles["employee"]) for u in users] + [UserRole(user=u, role=roles["manager"]) for u in users if u.employee_id in bosses]
+        links = [UserRole(user=u, role=roles["employee"]) for u in users] + [UserRole(user=u, role=roles["manager"]) for u in users if u.employee_id in bosses and u.employee_id != self.ceo.pk]  # the management demo shows totals only
         UserRole.objects.bulk_create(links, batch_size=1000)
 
         def give(e, role, everywhere=False, sites=()):

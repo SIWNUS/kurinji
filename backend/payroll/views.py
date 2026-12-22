@@ -221,7 +221,7 @@ class MyPay(APIView):
     def get(self, request):
         from core.dates import tax_year
 
-        from .models import EmployeeSalary, Loan
+        from .models import EmployeeSalary, Loan, SalaryComponent
 
         access = Access.of(request.user)
         ids = access.own_ids
@@ -230,8 +230,9 @@ class MyPay(APIView):
         slips = access.filter(REGISTRY["payslips"]).filter(employee__in=ids).select_related("run").order_by("-end")
         year = tax_year(datetime.date.today())
         sal = EmployeeSalary.objects.filter(employee__in=ids, start__lte=datetime.date.today()).order_by("-start", "-id").first()
+        names = dict(SalaryComponent.objects.values_list("code", "name"))
         return Response({"payslips": [{"id": p.pk, "start": p.start, "end": p.end, "gross": p.gross, "deductions": p.deductions, "net": p.net} for p in slips[:36]], "year": year,
-                         "salary": {"annual_ctc": sal.annual_ctc, "from": sal.start, "amounts": sal.amounts} if sal else None,
+                         "salary": {"annual_ctc": sal.annual_ctc, "from": sal.start, "amounts": {names.get(k, k): v for k, v in sal.amounts.items()}} if sal else None,
                          "year_totals": slips.filter(end__gte=datetime.date(int(year[:4]), 4, 1)).order_by().aggregate(gross=Sum("gross"), tds=Sum("tds"), net=Sum("net")),
                          "loans": [{"id": x.pk, "type": str(x.type), "amount": x.amount, "left": process.outstanding(x)} for x in Loan.objects.filter(employee__in=ids, disbursed_on__isnull=False, closed_on__isnull=True).select_related("type")]})
 

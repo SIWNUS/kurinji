@@ -67,7 +67,7 @@ def _db(name):
         "ENGINE": "django.db.backends.postgresql", "NAME": name,
         "USER": env("POSTGRES_USER", "hrms"), "PASSWORD": env("POSTGRES_PASSWORD", "hrms"),
         "HOST": env("POSTGRES_HOST", "localhost"), "PORT": env("POSTGRES_PORT", "5432"),
-        "CONN_MAX_AGE": 60, "CONN_HEALTH_CHECKS": True,
+        "CONN_MAX_AGE": 0 if DEBUG else 60, "CONN_HEALTH_CHECKS": True,
     }
 
 
@@ -112,7 +112,8 @@ SECURE_REFERRER_POLICY = "same-origin"
 TRUSTED_PROXY_COUNT = int(env("TRUSTED_PROXY_COUNT", "0"))
 
 LANGUAGE_CODE = "en-in"
-TIME_ZONE = "UTC"
+# "Today" is the date in India. The database still stores every time in UTC, and attendance uses the time zone of the site.
+TIME_ZONE = os.environ.get("TIME_ZONE", "Asia/Kolkata")
 DEFAULT_SITE_TZ = "Asia/Kolkata"
 USE_TZ = True
 USE_I18N = True

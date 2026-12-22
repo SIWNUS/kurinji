@@ -7,7 +7,7 @@ from django.db import models
 
 
 def choices(*values):
-    return [(v, v.replace("_", " ").capitalize()) for v in values]
+    return [(v, v.replace("_", " ").capitalize().replace("Hr ", "HR ").replace(" hr", " HR")) for v in values]
 
 
 @lru_cache

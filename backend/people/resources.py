@@ -130,7 +130,13 @@ simple("family", m.FamilyMember, "employees", SELF, label="Family member", sensi
 simple("emergency-contacts", m.EmergencyContact, "employees", {**SELF, "site_supervisor": "site:v", "manager": "team:v"}, **P)
 simple("education", m.Education, "employees", {**SELF, "manager": "team:v"}, label_plural="Education", **P)
 simple("experience", m.Experience, "employees", {**SELF, "manager": "team:v"}, label="Previous job", label_plural="Previous jobs", **P)
-simple("nominees", m.Nominee, "employees", SELF, sensitive={"name": "private", "birth_date": "private"}, **P)
+def nominee_shares(o):
+    others = m.Nominee.objects.filter(employee_id=o.employee_id, scheme=o.scheme).exclude(pk=o.pk).values_list("share_percent", flat=True)
+    if not 0 < o.share_percent <= 100 - sum(others):
+        raise Problem(f"The shares of one scheme cannot pass 100%. {100 - sum(others):g}% is left.", "share_percent")
+
+
+simple("nominees", m.Nominee, "employees", SELF, clean=lambda self, o, u, c: nominee_shares(o), sensitive={"name": "private", "birth_date": "private"}, **P)
 
 
 @register

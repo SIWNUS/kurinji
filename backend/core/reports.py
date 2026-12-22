@@ -9,7 +9,7 @@ from django.db.models.functions import TruncMonth, TruncYear
 from .access import Access
 from .errors import Problem
 from .fields import EncryptedField
-from .resources import BY_MODEL, REGISTRY
+from .resources import BY_MODEL, REGISTRY, low
 
 FUNCTIONS = {"count": Count, "sum": Sum, "avg": Avg, "min": Min, "max": Max}
 OPS = {"eq": "", "ne": "", "gt": "__gt", "gte": "__gte", "lt": "__lt", "lte": "__lte", "in": "__in", "contains": "__icontains", "blank": "", "this_month": "", "last_month": "", "last_days": "", "next_days": ""}
@@ -96,7 +96,7 @@ def validate(d, user):
     if not r or not reportable(r):
         raise Problem("Choose what the report is about.", "resource")
     if not access.can(r) or not access.beyond_own(r, "view"):
-        raise Problem(f"You do not have permission to report on {r.label_plural.lower()}.", code=403)
+        raise Problem(f"You do not have permission to report on {low(r.label_plural)}.", code=403)
     for c in [*d.get("columns", []), *d.get("group_by", [])]:
         field_at(r, c, access)
     for c in d.get("filters", []):

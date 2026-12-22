@@ -32,7 +32,7 @@ def verify(run, user):
         raise Problem("Calculate the run first.", code=409)
     blockers = run.exceptions.filter(severity="blocker", accepted_by__isnull=True).count()
     if blockers:
-        raise Problem(f"{blockers} blocking exceptions are open. Fix them and recalculate, or accept each one with a reason.")
+        raise Problem(("One blocking exception is" if blockers == 1 else f"{blockers} blocking exceptions are") + " open. Fix and recalculate, or accept with a reason.")
     run.status, run.verified_by = "verified", user
     run.save()
 
@@ -476,7 +476,7 @@ def register(kind, company, month):
         for s in slips:
             c = by_code(s)
             if c["PF"]:
-                rows.append([s.employee.uan or "", s.employee.name.upper(), round(s.gross), round(s.pf_wage), round(s.eps_wage), round(s.data.get('edli_wage', 0)), c["PF"], c["EPS_ER"], c["PF_ER"], round(s.lop_days), 0])
+                rows.append([s.employee.uan or "", s.employee.name.upper(), round(s.gross), round(s.pf_wage), round(s.eps_wage), round(Decimal(str(s.data.get('edli_wage') or 0))), c["PF"], c["EPS_ER"], c["PF_ER"], round(s.lop_days), 0])
         text = "\n".join("#~#".join(str(int(v)) if isinstance(v, Decimal) else str(v) for v in r) for r in rows)
         return f"PF return {label}", heads, rows, text
     if kind == "esi":

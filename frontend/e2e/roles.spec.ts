@@ -1,0 +1,158 @@
+import { expect, test } from "@playwright/test";
+import { as, choose, iso, read, said } from "./help";
+
+test("employee punches, applies for leave and opens a payslip on a phone", async ({ browser }) => {
+  const p = await as(browser, "employee", true);
+  const was = await p.getByRole("button", { name: "Punch in" }).count() ? "in" : "out";
+  await p.getByRole("button", { name: `Punch ${was}` }).click();
+  await expect(p.getByRole("button", { name: was === "in" ? "Punch out" : "Punch in" })).toBeVisible();
+  await p.goto("/leave?new=1");
+  const d = p.getByRole("dialog", { name: "Apply for leave" });
+  await d.getByRole("button", { name: /Casual leave/ }).click();
+  let day = 20; while (new Date(`${iso(day)}T12:00:00Z`).getUTCDay() !== 3) day++;
+  await d.getByLabel("First day").fill(iso(day));
+  await expect(d.getByText(/This uses 1 day/)).toBeVisible();
+  await d.getByLabel("Reason").fill("Family function");
+  await d.getByRole("button", { name: "Send for approval" }).click();
+  await expect(d).toBeHidden();
+  await expect(p.getByText("Pending").first()).toBeVisible();
+  await p.goto("/my-pay");
+  await p.locator("[data-help=payslips] a").first().click();
+  await p.getByRole("button", { name: "Basic pay" }).click();
+  await expect(p.locator(".note").first()).toContainText("×");
+  await p.goto("/payroll");
+  await expect(p.getByText("You do not have access to this")).toBeVisible();
+});
+
+test("manager sees the team and answers a request", async ({ browser }) => {
+  const p = await as(browser, "manager", true);
+  await expect(p.getByRole("heading", { name: "Who is in" })).toBeVisible();
+  await p.goto("/approvals");
+  const card = p.locator("article").first(), title = await card.getByRole("heading").textContent();
+  await card.getByRole("button", { name: "Send back" }).click();
+  await p.getByRole("dialog").getByLabel("Tell the person why").fill("Please choose other dates.");
+  await p.getByRole("dialog").getByRole("button", { name: "Send back" }).click();
+  await said(p, "Sent back for changes.");
+  await expect(p.locator("article").filter({ hasText: title! }).filter({ hasText: "never" })).toHaveCount(0);
+  const team = (await read(p, "r/employees/?page_size=2")).results[1], person = await read(p, `person/${team.id}/`);
+  expect(person.record.pan ?? null).toBeNull();
+  expect(person.record._hidden).toContain("pan");
+  expect(person.tabs.map((t: { key: string }) => t.key)).not.toContain("salaries");
+});
+
+test("recruiter moves a candidate on the board", async ({ browser }) => {
+  const p = await as(browser, "recruiter");
+  await p.goto("/pipeline");
+  const lane = p.getByRole("region", { name: "Applied" }), card = lane.locator("article").first(), name = await card.getByRole("link").textContent();
+  await card.getByRole("combobox").selectOption("screening");
+  await expect(p.getByRole("region", { name: "Screening" }).getByRole("link", { name: name! }).first()).toBeVisible();
+});
+
+test("HR executive adds an employee and transfers with a movement", async ({ browser }) => {
+  const p = await as(browser, "hr_exec");
+  await p.goto("/r/employees");
+  await p.locator("[data-help=search]").fill("a");
+  await p.locator("table tbody tr a").first().click();
+  await expect(p.getByRole("tab", { name: "Work" })).toBeVisible();
+  await p.getByRole("tab", { name: "Changes" }).click();
+  await p.goto("/r/movements?new=1");
+  const d = p.getByRole("dialog");
+  await expect(d.getByRole("combobox", { name: /Employee/ })).toBeVisible();
+  await d.getByRole("button", { name: "Send for approval" }).click();
+  await expect(d.getByText("Employee is needed.")).toBeVisible();
+});
+
+test("payroll prepares a run, sees the changes, and cannot approve it", async ({ browser }) => {
+  const p = await as(browser, "payroll"), runs = await read(p, "r/payroll-runs/?status=draft&sort=-end");
+  await p.goto(`/payroll/${runs.results[0].id}`);
+  await p.getByRole("button", { name: "Calculate" }).first().click();
+  await expect(p.getByText(/People, worked out in/)).toBeVisible({ timeout: 30_000 });
+  await p.getByRole("tab", { name: "Changes since last run" }).click();
+  await expect(p.locator("table, .empty, .card p").first()).toBeVisible();
+  await expect(p.getByRole("button", { name: "Lock", exact: true })).toHaveCount(0);
+  await p.goto("/registers");
+  await p.getByLabel("Register").selectOption("pf");
+  await p.getByLabel("Company").selectOption({ index: 1 });
+  await expect(p.getByRole("button", { name: "Excel" })).toBeVisible();
+});
+
+test("HR head opens the command centre, a dashboard and a report of their own", async ({ browser }) => {
+  const p = await as(browser, "hr_head");
+  await expect(p.getByRole("heading", { name: "HR Command Centre" })).toBeVisible();
+  await p.goto("/dashboards");
+  await p.getByRole("tab", { name: "Leave" }).click();
+  await p.getByRole("button", { name: "Show table" }).first().click();
+  await expect(p.locator("table").first()).toBeVisible();
+  await p.goto("/reports/new");
+  await p.getByLabel("About").selectOption("employees");
+  await p.getByRole("button", { name: "Totals by group" }).click();
+  await p.getByLabel("Group by").selectOption("site");
+  await p.getByRole("button", { name: "Show the report" }).click();
+  await expect(p.locator("table tbody tr").first()).toBeVisible();
+  await p.getByRole("button", { name: "Save" }).click();
+  const name = `People by site ${Date.now()}`;
+  await p.getByRole("dialog").getByLabel("Name").fill(name);
+  await p.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(p.getByRole("heading", { name })).toBeVisible();
+  const [file] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "Excel" }).click()]);
+  expect(file.suggestedFilename()).toContain(".xlsx");
+});
+
+test("management sees totals and no names", async ({ browser }) => {
+  const p = await as(browser, "management");
+  await expect(p.getByRole("heading", { name: "Group overview" })).toBeVisible();
+  await expect(p.locator(".stat").first()).toBeVisible();
+  expect((await read(p, "r/employees/")).count ?? 0).toBeLessThanOrEqual(1);
+});
+
+test("site supervisor sets up the shared phone and changes the roster", async ({ browser }) => {
+  const p = await as(browser, "site_supervisor", true);
+  await p.goto("/roster");
+  await p.locator("table.roster button:not([disabled])").first().click();
+  await p.getByRole("dialog").getByRole("button", { name: "Week-off" }).click();
+  await said(p, "Roster changed.");
+  await p.goto("/kiosk");
+  await p.getByLabel("Name of the phone").fill("Gate phone");
+  const site = p.getByRole("combobox", { name: "Site" });
+  if (await site.count()) await choose(p, "Site", "");
+  await p.getByRole("button", { name: "Start the shared phone" }).click();
+  await expect(p.getByRole("button", { name: "In", exact: true })).toBeVisible();
+  await expect(p.getByText(/seen today/)).toBeVisible();
+  expect((await read(p, "me/")).detail).toBeTruthy();
+});
+
+test("system administrator changes a permission and a rule, and sees no pay", async ({ browser }) => {
+  const p = await as(browser, "sysadmin");
+  await p.goto("/permissions");
+  await p.getByRole("button", { name: "Recruiter" }).click();
+  await p.getByLabel("Search kinds of record").fill("suggestion");
+  const box = p.getByLabel(/^Export /).first();
+  await box.selectOption(await box.inputValue() === "all" ? "" : "all");
+  await said(p, "Saved.");
+  await p.goto("/ai-settings");
+  await expect(p.getByText("No key yet")).toBeVisible();
+  const own = (await read(p, "me/")).employee.id, slips = (await read(p, "r/payslips/?page_size=100")).results;
+  expect(slips.every((s: { employee: number }) => s.employee === own)).toBe(true); // the administrator is an employee too
+});
+
+test("candidate reads an offer", async ({ browser }) => {
+  const p = await as(browser, "candidate", true);
+  await expect(p.getByRole("heading", { name: /You have an offer/ })).toBeVisible();
+  await p.getByRole("link", { name: "Read and answer" }).click();
+  await expect(p.getByRole("button", { name: "Accept this offer" })).toBeVisible();
+  await p.goto("/r/employees");
+  await expect(p.getByText("You do not have access to this")).toBeVisible();
+});
+
+test("every screen has help, and “Show me” points at a real control", async ({ browser }) => {
+  const p = await as(browser, "employee");
+  for (const [path, title] of [["/", "My day"], ["/leave", "Leave"], ["/my-pay", "My pay"], ["/r/claims", "Claims"]]) {
+    await p.goto(path);
+    await p.getByRole("button", { name: "Help for this screen" }).click();
+    await expect(p.getByRole("complementary").or(p.getByRole("dialog")).getByRole("heading", { name: title }).first()).toBeVisible();
+  }
+  await p.goto("/leave");
+  await p.getByRole("button", { name: "Help for this screen" }).click();
+  await p.getByRole("button", { name: "Show me" }).click();
+  await expect(p.getByText("Apply here.")).toBeVisible();
+});

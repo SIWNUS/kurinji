@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from . import audit, services, workflow
 from .access import Access
 from .models import AuditLog, Document
-from .resources import MODULES, REGISTRY
+from .resources import MODULES, REGISTRY, low
 from .serializers import serializer_for
 
 RESERVED = {"page", "page_size", "q", "sort", "fields", "format_"}
@@ -119,7 +119,8 @@ class OptionsView(ResourceView):
         staff = bool([x for x in access.roles if x != "candidate"])
         if not (r.lookup and staff) and not access.can(r):
             raise services.Problem("You do not have permission to see this.", code=403)
-        qs = r.queryset() if r.lookup else access.filter(r)
+        everyone = r.key == "employees" and staff and access.user.employee_id and request.GET.get("colleagues") == "1"
+        qs = r.queryset() if r.lookup or everyone else access.filter(r)
         if r.key == "employees":
             qs = qs.exclude(status="separated")
         if r.key == "users":
@@ -223,15 +224,15 @@ def urls():
 
         acts = "; ".join(f"`{a.name}`: {a.label}" for a in r.all_actions)
         out += [
-            path(f"r/{key}/", make(ListView, get=dict(operation_id=f"{op}_list", summary=f"List {r.label_plural.lower()}", description=r.help, parameters=LIST_PARAMS + filters, responses=page),
-                                   post=dict(operation_id=f"{op}_create", summary=f"Create {r.label.lower()}", request=data, responses={201: data}))),
+            path(f"r/{key}/", make(ListView, get=dict(operation_id=f"{op}_list", summary=f"List {low(r.label_plural)}", description=r.help, parameters=LIST_PARAMS + filters, responses=page),
+                                   post=dict(operation_id=f"{op}_create", summary=f"Create {low(r.label)}", request=data, responses={201: data}))),
             path(f"r/{key}/meta/", make(MetaView, get=dict(operation_id=f"{op}_meta", summary="Fields, permissions and actions", responses=dict))),
             path(f"r/{key}/options/", make(OptionsView, get=dict(operation_id=f"{op}_options", summary="Names for a picker", responses=list))),
             path(f"r/{key}/export/", make(ExportView, get=dict(operation_id=f"{op}_export", summary="Export to Excel, CSV or PDF", parameters=[*LIST_PARAMS[2:], OpenApiParameter("format_", str, enum=["xlsx", "csv", "pdf"])], responses=bytes))),
             path(f"r/{key}/do/<slug:name>/", make(CollectionActionView, post=dict(operation_id=f"{op}_do", summary="Run a list action", description=acts, request=ActionInput, responses=dict))),
-            path(f"r/{key}/<int:pk>/", make(DetailView, get=dict(operation_id=f"{op}_read", summary=f"Read {r.label.lower()}", responses=data),
-                                            patch=dict(operation_id=f"{op}_update", summary=f"Change {r.label.lower()}", request=data, responses=data),
-                                            delete=dict(operation_id=f"{op}_delete", summary=f"Delete {r.label.lower()}", responses={204: None}))),
+            path(f"r/{key}/<int:pk>/", make(DetailView, get=dict(operation_id=f"{op}_read", summary=f"Read {low(r.label)}", responses=data),
+                                            patch=dict(operation_id=f"{op}_update", summary=f"Change {low(r.label)}", request=data, responses=data),
+                                            delete=dict(operation_id=f"{op}_delete", summary=f"Delete {low(r.label)}", responses={204: None}))),
             path(f"r/{key}/<int:pk>/history/", make(HistoryView, get=dict(operation_id=f"{op}_history", summary="Change history", responses=list))),
             path(f"r/{key}/<int:pk>/do/<slug:name>/", make(ActionView, post=dict(operation_id=f"{op}_action", summary="Run an action", description=acts, request=ActionInput, responses=dict))),
         ]

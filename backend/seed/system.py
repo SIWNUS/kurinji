@@ -5,6 +5,7 @@ from core.resources import REGISTRY
 from org.models import DocumentType, State
 from payroll.models import SalaryComponent, StatutoryRule
 
+from .guides import GUIDES
 from .letters import LETTERS
 from .rules import COMPONENTS, RULES
 
@@ -26,7 +27,7 @@ def R(key):
 
 # key, name, conditions, steps (name, approver, hours, conditions, escalate to)
 WORKFLOWS = [
-    ("requisition", "Manpower requisition", [], [("Department head", DH, 48, []), ("HR", R("hr_exec"), 48, []), ("HR head", R("hr_head"), 72, [])]),
+    ("requisition", "Manpower requisition", [], [("Department head", DH, 48, []), ("HR", R("hr_exec"), 48, []), ("Finance", R("payroll"), 48, []), ("Management", R("management"), 120, [])]),
     ("headcount-plan", "Headcount plan", [], [("HR head", R("hr_head"), 72, []), ("Management", R("management"), 120, [])]),
     ("offer", "Job offer", [], [("HR head", R("hr_head"), 24, [])]),
     ("correction", "Profile correction", [], [("HR", R("hr_exec"), 72, [])]),
@@ -88,7 +89,7 @@ AUTOMATION = [
 
 CHECKLIST = {
     "pre_joining": [("Upload identity and address proof", "candidate", -7), ("Upload education and experience documents", "candidate", -7), ("Upload bank account proof", "candidate", -5), ("Confirm the joining date", "hr", -3), ("Check references and documents", "hr", -3), ("Prepare a laptop or tools", "it", -2)],
-    "onboarding": [("Collect signed letters and forms", "hr", 0), ("Create email and system accounts", "it", 0), ("Issue laptop, phone or tools", "it", 1), ("Issue the ID card and access card", "admin", 1), ("Show the workplace and seat", "admin", 0), ("Safety induction and protective equipment", "ehs", 1), ("Check bank, PAN and UAN details", "finance", 3),
+    "onboarding": [("Collect signed letters and forms", "hr", 0), ("Create email and system accounts", "it", 0), ("Choose a buddy for the first month", "manager", 0), ("Issue laptop, phone or tools", "it", 1), ("Issue the ID card and access card", "admin", 1), ("Show the workplace and seat", "admin", 0), ("Safety induction and protective equipment", "ehs", 1), ("Check bank, PAN and UAN details", "finance", 3),
                    ("Meet the team and agree on first goals", "manager", 2), ("Read and accept company policies", "employee", 7), ("Complete the profile and nominees", "employee", 7), ("30-day check-in", "manager", 30)],
     "exit_clearance": [("Hand over work and files", "manager", 0), ("Return laptop, phone and accounts", "it", 0), ("Return the ID card, keys and access card", "admin", 0), ("Return safety equipment", "ehs", 0), ("Return stores and tools", "stores", 0), ("Clear loans, advances and claims", "finance", 0), ("Exit interview", "hr", 0)],
 }
@@ -189,11 +190,7 @@ def run():
         add(DocumentType, {"code": code}, dict(name=name, category=category, mandatory=mandatory, has_expiry=expiry))
     for name, category, resource, columns, filters, group, aggregates in REPORTS:
         add(ReportDefinition, {"name": name, "owner": None}, dict(category=category, resource=resource, columns=columns, filters=filters, group_by=group, aggregates=aggregates, shared=True))
-    try:
-        from .guides import GUIDES
-    except ImportError:
-        GUIDES = []
     for g in GUIDES:
         g = dict(g)
-        role = g.pop("role", None)
+        role = g.pop("role")
         add(Guide, {"screen": g.pop("screen"), "role": roles.get(role), "title": g.pop("title")}, g)

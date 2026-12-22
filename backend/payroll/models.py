@@ -194,6 +194,9 @@ class PayrollException(models.Model):
     class Meta:
         ordering = ["severity", "code", "id"]
 
+    def __str__(self):
+        return self.message[:120]
+
 
 class PayAdjustment(Requestable):
     """One-off earnings, deductions and arrears that go into the next run."""

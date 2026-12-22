@@ -1,6 +1,7 @@
 import os
 import secrets
 
+from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from core.db import use_db
@@ -19,6 +20,7 @@ class Command(BaseCommand):
         from seed import demo, system
 
         quiet = o["verbosity"] == 0
+        settings.EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"  # invented people must not get real mail
         password = o["password"] or os.environ.get("DEMO_PASSWORD") or secrets.token_urlsafe(9)
         with use_db("practice" if o["practice"] else "default"):
             system.run()

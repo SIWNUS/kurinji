@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 from core.fields import choices
 from core.models import Requestable
@@ -8,7 +9,7 @@ class ExitCase(Requestable):
     KINDS = choices("resignation", "retirement", "termination", "contract_expiry", "death", "abandonment", "redundancy")
     employee = models.ForeignKey("people.Employee", models.PROTECT, related_name="exits")
     kind = models.CharField(max_length=20, choices=KINDS, default="resignation")
-    notice_given_on = models.DateField()
+    notice_given_on = models.DateField(default=timezone.localdate)
     notice_days = models.PositiveIntegerField(default=0, editable=False)
     requested_last_day = models.DateField(null=True, blank=True)
     last_day = models.DateField(null=True, blank=True, help_text="Confirmed last working day.")

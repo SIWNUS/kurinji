@@ -116,8 +116,9 @@ def scan(today=None):
             if run_rule(rule, obj, f"{obj._meta.label}:{obj.pk}:{date}:{turn}", t.url.format(id=obj.pk), {"date": date}):
                 n += 1
             if rule.escalate_after_days and due_for >= rule.escalate_after_days:
-                first = AutomationRun.objects.filter(rule=rule, dedupe=f"{obj._meta.label}:{obj.pk}:{date}:0", escalated_at__isnull=True).first()
-                if first:
+                # The first reminder may have been a later turn, for example when the rule was switched on late.
+                first = AutomationRun.objects.filter(rule=rule, dedupe__startswith=f"{obj._meta.label}:{obj.pk}:{date}:").order_by("id").first()
+                if first and not first.escalated_at:
                     AutomationRun.objects.filter(pk=first.pk).update(escalated_at=timezone.now())
                     notify(recipients(rule.escalate_to, obj), f"Overdue: {fill(rule.subject, obj, {'date': date})}", fill(rule.message, obj, {"date": date}), t.url.format(id=obj.pk), "alert")
     return n
