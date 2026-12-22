@@ -111,7 +111,7 @@ def check_code(user, code):
     totp = pyotp.TOTP(user.mfa_secret)
     now = timezone.now()
     for step in (-1, 0, 1):
-        if secrets.compare_digest(totp.at(now, step), code):
+        if secrets.compare_digest(totp.at(now, counter_offset=step), code):
             slot = int(now.timestamp()) // 30 + step
             return cache.add(f"otp:{user.pk}:{slot}", 1, 120)
     return False
@@ -250,7 +250,7 @@ class MfaSetup(APIView):
             raise Problem("Two-step sign-in is already on.")
         u.mfa_secret = pyotp.random_base32()
         u.save()
-        uri = pyotp.TOTP(u.mfa_secret).provisioning_uri(u.username, settings.PRODUCT_NAME)
+        uri = pyotp.TOTP(u.mfa_secret).provisioning_uri(name=u.username, issuer_name=settings.PRODUCT_NAME)
         buf = io.BytesIO()
         qrcode.make(uri, image_factory=qrcode.image.svg.SvgPathImage).save(buf)
         return Response({"secret": u.mfa_secret, "qr": "data:image/svg+xml;base64," + base64.b64encode(buf.getvalue()).decode()})

@@ -228,6 +228,11 @@ class Kiosk(APIView):
     authentication_classes: list = []
     permission_classes = [AllowAny]
 
+    def dispatch(self, request, *a, **k):
+        # A phone set up in practice mode keeps to the practice data. Its token says so.
+        with use_db("practice" if request.headers.get("X-Kiosk-Token", "").startswith("p.") else "default"):
+            return super().dispatch(request, *a, **k)
+
     def device(self, request):
         limit(f"kiosk:{request.META.get('REMOTE_ADDR')}", 600, 60)
         return kiosk.device(request.headers.get("X-Kiosk-Token", ""))

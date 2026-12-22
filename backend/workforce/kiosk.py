@@ -11,7 +11,7 @@ from django.utils.dateparse import parse_datetime
 from core import services
 from core.access import Access
 from core.dates import DAY
-from core.db import atomic
+from core.db import atomic, in_practice
 from core.errors import Problem
 from core.models import Setting
 from people.models import Employee
@@ -39,7 +39,7 @@ def activate(user, site, name):
     allowed = Access.of(user).filter(services.resource("sites")).filter(pk=site).first()
     if not allowed:
         raise Problem("Choose one of your sites.", "site")
-    token = secrets.token_urlsafe(32)
+    token = ("p." if in_practice() else "") + secrets.token_urlsafe(32)
     d = KioskDevice.objects.create(name=name or "Shared phone", site=allowed, token_hash=digest(token), activated_by=user, created_by=user)
     return d, token
 

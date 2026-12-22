@@ -69,6 +69,9 @@ def subordinate_ids(employee_id):
         return [r[0] for r in c.fetchall()]
 
 
+EVERY = Q(pk__isnull=False)  # Q() must not be used here: `something | Q()` is just `something`
+
+
 class Access:
     def __init__(self, user):
         self.user = user
@@ -132,7 +135,7 @@ class Access:
     def place_q(self, a, company_path, site_path):
         """Records in the companies and sites given to one role assignment."""
         if a["all"]:
-            return Q()
+            return EVERY
         q = Q(pk__in=[])
         if a["sites"] and site_path:
             q |= Q(**{f"{site_path}__in": a["sites"]})
@@ -149,17 +152,17 @@ class Access:
     def _scope_q(self, r, scope, a):
         none = Q(pk__in=[])
         if scope == "all":
-            return Q()
+            return EVERY
         if scope == "own":
             return r.own_q(self)
         emp = r.emp_path
         prefix = "" if emp in (None, "") else f"{emp}__"
         if scope == "team":
-            return Q(**{f"{emp or 'pk'}__in": self.team_ids}) if emp is not None else (Q() if not r.is_scoped else none)
+            return Q(**{f"{emp or 'pk'}__in": self.team_ids}) if emp is not None else (EVERY if not r.is_scoped else none)
         company = r.company_path or (f"{prefix}company" if emp is not None else None)
         site = r.site_path or (f"{prefix}site" if emp is not None else None)
         if not company and not site:
-            return Q()  # shared masters have no company or site to test
+            return EVERY  # shared masters have no company or site to test
         if scope == "site":
             return Q(**{f"{site}__in": a["sites"]}) if site else (Q(**{f"{company}__in": self._companies_of_sites(a["sites"])}))
         q = self.place_q(a, company, site)
@@ -193,7 +196,7 @@ class Access:
         q = Q(pk__in=[])
         for scope, a in self.grants.get((resource, action), []):
             if scope == "all":
-                return Q()
+                return EVERY
             q |= Q(**{f"{site}__in": a["sites"]}) if scope == "site" else self.place_q(a, company, site)
         return q
 

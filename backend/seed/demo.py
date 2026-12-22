@@ -708,6 +708,9 @@ class Demo:
 
 
 def run(size=300, password=None, practice=False, say=print, jobs=3):
+    from django.test.utils import override_settings
+
+    from config.celery import app
     from core.models import User
     from people.models import Employee
 
@@ -715,6 +718,12 @@ def run(size=300, password=None, practice=False, say=print, jobs=3):
         say("There are already employees here, so nothing was added.")
         return None
     d = Demo(size, password, "practice." if practice else "demo.", say, jobs)
-    d.run()
+    # Nothing leaves this process: background work runs here, and no email is sent.
+    app.conf.task_always_eager, eager = True, app.conf.task_always_eager
+    try:
+        with override_settings(EMAIL_BACKEND="django.core.mail.backends.dummy.EmailBackend"):
+            d.run()
+    finally:
+        app.conf.task_always_eager = eager
     assert User.objects.filter(username__startswith=d.prefix).count() >= 10
     return d

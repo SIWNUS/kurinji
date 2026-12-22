@@ -197,3 +197,35 @@ def lines(run, e):
     for x in slip.lines.all():
         out[x.code] = out.get(x.code, Decimal(0)) + x.amount
     return out
+
+
+@pytest.fixture
+def web(settings):
+    """A browser signed in as one person, on the live test database."""
+    from django.test import Client
+
+    settings.ALLOWED_HOSTS = ["*"]
+
+    class Web(Client):
+        def send(self, method, url, data=None, want=None):
+            r = getattr(self, method)(f"/api/{url}", data or {}, content_type="application/json")
+            body = r.json() if r.headers.get("Content-Type") == "application/json" else r.content
+            assert want is None or r.status_code == want, f"{method} {url} gave {r.status_code}: {body}"
+            assert want is not None or r.status_code < 400, f"{method} {url} gave {r.status_code}: {body}"
+            return body
+
+        def read(self, url, want=None):
+            r = self.get(f"/api/{url}")
+            body = r.json() if r.headers.get("Content-Type") == "application/json" else r.content
+            assert r.status_code == (want or 200), f"{url} gave {r.status_code}: {body}"
+            return body
+
+    def sign_in(user=None):
+        from core.models import User
+
+        c = Web()
+        if user:
+            c.force_login(User.objects.get(pk=user.pk))
+        return c
+
+    return sign_in

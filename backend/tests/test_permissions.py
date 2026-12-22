@@ -79,6 +79,21 @@ def test_lists_and_changed_ids(as_role, role, group):
                     assert got in (403, 404), f"{role} ran {a.name} on {key} {pk}: {got}"
 
 
+@pytest.mark.parametrize("role", ["hr_head", "hr_exec", "payroll", "recruiter", "sysadmin"])
+def test_wide_roles_see_everything_in_their_scope(as_role, role):
+    """Too little access is also a bug. These demo accounts cover all companies."""
+    c = as_role(role)
+    n = 0
+    for key, r in REGISTRY.items():
+        if any(a == "view" and s in ("all", "scope") for a, s in parse(r.grants.get(role, ""))) and not getattr(r.model, "RESTRICTED", False):
+            with use_db("practice"):
+                every = r.queryset().count()
+            got = c.get(f"/api/r/{key}/").json()["count"]
+            assert got == every or key in ("audit", "letters", "ai-usage") or (role, key) == ("payroll", "tickets"), f"{role} sees {got} of {every} {key}"
+            n += every > 0
+    assert n > 10
+
+
 @pytest.mark.parametrize("role", ROLES)
 def test_create_needs_permission(as_role, role):
     c = as_role(role)
