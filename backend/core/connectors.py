@@ -292,7 +292,6 @@ def inbound_punches(data):
 
 def inbound_applications(data):
     from talent.careers import intake
-
     from talent.models import Job
 
     job = Job.objects.filter(slug=str(data.get("job")), status="open", external=True).first()
@@ -455,3 +454,22 @@ def retry_due():
             deliver(log.connector, log.operation, log.payload, log)
             n += 1
     return n
+
+
+# ---------------------------------------------------------------- reading images
+
+
+@adapter
+class GoogleVision(Adapter):
+    key, label, group = "google_vision", "Google Cloud Vision", "Reading images"
+    help = "Reads text in photos. Used only if an administrator allows pictures to be sent outside, under AI settings."
+    secret_label = "API key"
+
+    def test(self, c):
+        r = net.request("POST", "https://vision.googleapis.com/v1/images:annotate", headers={"X-Goog-Api-Key": c.secret or ""}, json={"requests": []})
+        if r.status_code in (401, 403) or "API_KEY_INVALID" in r.text:
+            raise Problem("Google refused this key.")
+        return "The key is accepted."
+
+    def send(self, c, operation, payload):
+        raise Problem("This connection only reads images.")

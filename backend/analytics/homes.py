@@ -1,0 +1,256 @@
+"""One home for each role. Each answers a different question, so each has its own data."""
+from decimal import Decimal
+
+from django.db.models import Avg, Count, F, Q, Sum, Value
+from django.db.models.functions import Least
+from django.http import Http404
+from django.utils import timezone
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from core import workflow
+from core.access import Access
+from core.dates import DAY, add_months, tax_year
+from core.models import ChecklistItem
+from core.resources import REGISTRY
+from core.views_auth import docs
+
+from . import kpis
+from .dashboards import DASHBOARDS, Page, funnel, scope_of
+from .kpis import WORKED
+
+
+def tasks(user, n=8):
+    qs = ChecklistItem.objects.filter(assignee=user, status="open").select_related("checklist").order_by("due", "id")
+    return {"count": qs.count(), "items": [{"id": t.pk, "title": t.title, "about": str(t.checklist), "due": t.due, "late": bool(t.due and t.due < timezone.localdate())} for t in qs[:n]]}
+
+
+def approvals(user, n=5):
+    qs = workflow.inbox(user)
+    return {"count": qs.count(), "items": [{"id": t.pk, "title": t.instance.title, "kind": workflow.KINDS[t.instance.key].label if t.instance.key in workflow.KINDS else "", "requester": str(t.instance.requester or ""), "due_at": t.due_at} for t in qs[:n]]}
+
+
+def employee(request, access):
+    from engagement.models import Announcement
+    from engagement.resources import audience_q
+    from payroll.models import Payslip
+    from people.models import Employee
+    from policies.models import Policy, PolicyAcknowledgement
+    from workforce import leave
+    from workforce.models import LeaveRequest, RosterEntry
+    from workforce.views import holidays_for, today_card
+
+    u, e, t = request.user, request.user.employee, timezone.localdate()
+    if not e:
+        return {"unlinked": True, "tasks": tasks(u), "approvals": approvals(u)}
+    slip = Payslip.objects.filter(employee__in=access.own_ids, run__status__in=["locked", "paid"], run__published_at__isnull=False).order_by("-end").first()
+    read = PolicyAcknowledgement.objects.filter(employee=e).values("policy")
+    todo = Policy.objects.filter(audience_q(e), published=True, superseded=False, needs_acknowledgement=True).exclude(pk__in=read).distinct()
+    news = Announcement.objects.filter(audience_q(e), published=True, publish_on__lte=t).filter(Q(expires_on__isnull=True) | Q(expires_on__gte=t)).distinct().order_by("-publish_on", "-id")[:4]
+    birthdays = Employee.objects.filter(site=e.site, status__in=["active", "on_notice"], birth_date__month=t.month, birth_date__day=t.day).exclude(pk=e.pk)[:5]
+    return {"punch": today_card(e), "balances": [b for b in leave.balances(e) if not b["unlimited"]], "payslip": {"id": slip.pk, "end": slip.end, "net": slip.net} if slip else None, "tasks": tasks(u), "approvals": approvals(u), "holidays": holidays_for(e, 3),
+            "leave": [{"id": q.pk, "type": q.leave_type.name, "start": q.start, "end": q.end, "status": q.get_status_display()} for q in LeaveRequest.objects.filter(employee=e, end__gte=t, status__in=["pending", "approved"]).select_related("leave_type").order_by("start")[:3]],
+            "policies": [{"id": p.pk, "title": p.title} for p in todo[:3]], "news": [{"id": a.pk, "title": a.title, "kind": a.get_kind_display(), "on": a.publish_on} for a in news], "birthdays": [p.name for p in birthdays],
+            "roster": [{"date": r.date, "shift": "Week-off" if r.week_off else str(r.shift or "")} for r in RosterEntry.objects.filter(employee=e, date__range=(t + DAY, t + DAY * 6), published=True).select_related("shift").order_by("date")]}
+
+
+def presence(people, day):
+    """Who is in, who is away and who has not arrived."""
+    from workforce.models import AttendanceDay, LeaveRequest
+
+    rows = {r.employee_id: r for r in AttendanceDay.objects.filter(employee__in=people, date=day).select_related("shift")}
+    away = {q.employee_id: q.leave_type.name for q in LeaveRequest.objects.filter(employee__in=people, status="approved", start__lte=day, end__gte=day).select_related("leave_type")}
+    out = []
+    for e in people:
+        r = rows.get(e.pk)
+        state = "in" if r and r.first_in and r.status not in ("leave",) else "leave" if e.pk in away else "off" if r and r.status in ("week_off", "holiday") else "out" if r and r.status in ("on_duty", "wfh") else "missing"
+        out.append({"id": e.pk, "name": e.name, "code": e.code, "designation": str(e.designation or ""), "photo": e.photo_id, "state": state, "first_in": r.first_in if r else None, "late": r.late_minutes if r else 0, "note": away.get(e.pk) or (r.get_status_display() if r and state in ("off", "out") else "")})
+    order = {"missing": 0, "in": 1, "out": 2, "leave": 3, "off": 4}
+    return sorted(out, key=lambda x: (order[x["state"]], x["name"]))
+
+
+def manager(request, access):
+    from people.models import Employee, ProbationReview
+    from performance.models import Appraisal, Goal
+    from workforce.models import AttendanceDay, LeaveRequest
+
+    t = timezone.localdate()
+    ids = access.team_ids
+    direct = Employee.objects.filter(manager=access.employee_id, status__in=["active", "on_notice"], joined_on__lte=t).select_related("designation").order_by("first_name")
+    goals = Goal.objects.filter(employee__in=ids, cycle__status="active", status__in=["agreed", "completed"])
+    return {"date": t, "team": presence(list(direct[:200]), t), "team_size": Employee.objects.filter(pk__in=ids, status__in=["active", "on_notice"]).count(), "approvals": approvals(request.user, 8), "tasks": tasks(request.user, 5),
+            "away_soon": [{"name": q.employee.name, "type": q.leave_type.name, "start": q.start, "end": q.end} for q in LeaveRequest.objects.filter(employee__in=ids, status="approved", start__range=(t + DAY, t + DAY * 14)).select_related("employee", "leave_type").order_by("start")[:8]],
+            "goals": {"count": goals.count(), "progress": goals.filter(target__gt=0).aggregate(a=Avg(Least(F("achieved") * 100 / F("target"), Value(Decimal(100)))))["a"], "late": goals.filter(due__lt=t, status="agreed").count()},
+            "reviews": Appraisal.objects.filter(reviewer=access.employee_id, stage="manager").count(), "probation": [{"id": r.pk, "name": r.employee.name, "due": r.due} for r in ProbationReview.objects.filter(employee__in=ids, status__in=["draft", "returned"]).select_related("employee").order_by("due")[:5]],
+            "exceptions": AttendanceDay.objects.filter(employee__in=ids, date__gte=t - DAY * 7, date__lt=t, frozen=False, exception__in=["missing_in", "missing_out"]).count()}
+
+
+def recruiter(request, access):
+    from talent.models import STAGES, Interview, Job, Offer, Requisition
+
+    now, t = timezone.now(), timezone.localdate()
+    apps = access.filter(REGISTRY["applications"])
+    live = apps.exclude(stage__in=["hired", "rejected", "withdrawn"])
+    counts = dict(live.order_by().values_list("stage").annotate(n=Count("id")))
+    stale = live.filter(stage_since__lt=now - DAY * 7).select_related("candidate", "job").order_by("stage_since")
+    return {"stages": [{"key": k, "label": v, "count": counts.get(k, 0)} for k, v in STAGES if k not in ("hired", "rejected", "withdrawn")], "new": apps.filter(stage="applied").count(),
+            "interviews": [{"id": i.pk, "candidate": i.application.candidate.name, "job": i.application.job.title, "at": i.starts_at, "round": i.get_round_display(), "place": i.place} for i in Interview.objects.filter(application__in=apps, status="scheduled", starts_at__range=(now - DAY / 12, now + DAY * 7)).select_related("application__candidate", "application__job").order_by("starts_at")[:8]],
+            "waiting": [{"id": a.pk, "name": a.candidate.name, "job": a.job.title, "stage": a.get_stage_display(), "days": (now - a.stage_since).days} for a in stale[:8]], "waiting_count": stale.count(),
+            "offers": [{"id": o.pk, "name": o.application.candidate.name, "expires_on": o.expires_on, "response": o.get_response_display()} for o in access.filter(REGISTRY["offers"]).filter(response="sent").select_related("application__candidate").order_by("expires_on")[:6]],
+            "joining": Offer.objects.filter(application__in=apps, response="accepted", joining_on__gte=t).exclude(application__stage="hired").count(),
+            "jobs": [{"id": j.pk, "title": j.title, "site": str(j.site), "applicants": j.n, "days": (t - j.posted_on).days if j.posted_on else 0} for j in Job.objects.filter(status="open").select_related("site").annotate(n=Count("applications")).order_by("posted_on")[:8]],
+            "requisitions": Requisition.objects.filter(status="approved", jobs__status="draft").distinct().count(), "approvals": approvals(request.user, 4)}
+
+
+def action_list(access, x):
+    """Work that is late or about to be, with a link to each list."""
+    from core.models import Checklist
+    from payroll.models import Settlement
+    from people.models import Contract, Employee
+    from performance.models import Enrolment
+    from relations.models import Ticket
+    from workforce.models import AttendanceDay, LeaveRequest, Regularisation
+
+    t = timezone.localdate()
+    rows = [
+        ("Probation reviews overdue", Employee.objects.filter(x.at(), status__in=["active", "on_notice"], probation_end__lt=t, confirmed_on__isnull=True).count(), "/r/probation-reviews", "probation-reviews"),
+        ("Attendance corrections waiting", Regularisation.objects.filter(x.emp(), status="pending").count(), "/r/regularisations?status=pending", "regularisations"),
+        ("Leave requests waiting", LeaveRequest.objects.filter(x.emp(), status="pending").count(), "/r/leave-requests?status=pending", "leave-requests"),
+        ("Contracts ending in 30 days", Contract.objects.filter(x.emp(), status="approved", completed_on__isnull=True, renewals__isnull=True, end__range=(t, t + DAY * 30)).count(), "/r/contracts", "contracts"),
+        ("Exit clearances open", Checklist.objects.filter(x.emp(), kind="exit_clearance", completed_at__isnull=True).count(), "/r/checklists?kind=exit_clearance", "checklists"),
+        ("Final settlements to finish", Settlement.objects.filter(x.emp()).exclude(status="paid").count(), "/r/settlements", "settlements"),
+        ("Mandatory training overdue", Enrolment.objects.filter(x.emp(), course__mandatory=True, status="approved", completed_on__isnull=True, due__lt=t).count(), "/r/enrolments", "enrolments"),
+        ("Helpdesk requests past their limit", Ticket.objects.filter(x.emp(), status__in=["open", "in_progress", "waiting"], resolve_by__lt=timezone.now()).count(), "/helpdesk", "tickets"),
+        ("Missed punches this week", AttendanceDay.objects.filter(x.emp(), date__range=(t - DAY * 7, t - DAY), exception__in=["missing_in", "missing_out"]).count(), "/r/attendance-days?exception=missing_out", "attendance-days"),
+    ]
+    return [{"label": a, "count": n, "link": link if access.beyond_own(need, "view") else None} for a, n, link, need in rows]
+
+
+def hr_exec(request, access):
+    from core.models import Checklist
+    from people.models import Employee, EmployeeDocument
+
+    _, x = scope_of(request, "dashboard.workforce")
+    t = timezone.localdate()
+    people = x.people()
+    live = Checklist.objects.filter(x.emp(), kind="onboarding", completed_at__isnull=True).annotate(done=Count("items", filter=Q(items__status__in=["done", "not_applicable"])), total=Count("items")).select_related("employee").order_by("due")
+    return {"numbers": {"employees": people.count(), "joining": Employee.objects.filter(x.at(), status="pre_joining").count(), "on_notice": people.filter(status="on_notice").count(), "present": kpi_present(x)}, "work": action_list(access, x), "approvals": approvals(request.user, 6), "tasks": tasks(request.user, 6),
+            "joiners": [{"id": c.pk, "name": c.employee.name if c.employee else str(c.candidate), "done": c.done, "total": c.total, "joined": c.employee.joined_on if c.employee else None} for c in live[:6]],
+            "leaving": [{"id": e.pk, "name": e.name, "last": e.left_on} for e in people.filter(status="on_notice").order_by("left_on")[:6]], "documents": EmployeeDocument.objects.filter(x.emp(), status="submitted").count(), "today": t}
+
+
+def kpi_present(x):
+    from workforce.models import AttendanceDay
+
+    return AttendanceDay.objects.filter(x.emp(), date=timezone.localdate(), status__in=WORKED).count() or AttendanceDay.objects.filter(x.emp(), date=timezone.localdate(), first_in__isnull=False).count()
+
+
+def payroll(request, access):
+    from payroll.models import PayrollException, PayrollRun
+
+    t = timezone.localdate()
+    runs = access.filter(REGISTRY["payroll-runs"]).select_related("company", "pay_cycle").order_by("-end", "company__name")
+    out = []
+    for r in runs.exclude(status="paid")[:8]:
+        ex = dict(PayrollException.objects.filter(run=r, accepted_by__isnull=True).values_list("severity").annotate(n=Count("id")))
+        out.append({"id": r.pk, "company": str(r.company), "cycle": r.pay_cycle.name, "start": r.start, "end": r.end, "pay_date": r.pay_date, "status": r.status, "label": r.get_status_display(), "totals": r.totals, "exceptions": ex, "mine": r.prepared_by_id == request.user.pk})
+    paid = PayrollRun.objects.filter(pk__in=runs.values("pk"), status="paid").order_by("-end")[:4]
+    due = access.filter(REGISTRY["compliance-items"]).filter(status="pending").order_by("due")
+    return {"runs": out, "paid": [{"id": r.pk, "company": str(r.company), "end": r.end, "net": r.totals.get("net")} for r in paid], "compliance": [{"id": c.pk, "name": c.name, "company": str(c.company), "due": c.due, "late": c.due < t} for c in due[:8]], "overdue": due.filter(due__lt=t).count(),
+            "waiting": {"claims": access.filter(REGISTRY["claims"]).filter(status="approved", paid_on__isnull=True, paid_in__isnull=True).count(), "loans": access.filter(REGISTRY["loans"]).filter(status="approved", disbursed_on__isnull=True).count(), "settlements": access.filter(REGISTRY["settlements"]).exclude(status="paid").count(),
+                        "holds": access.filter(REGISTRY["payments"]).filter(status="held").count(), "failed": access.filter(REGISTRY["payments"]).filter(status="failed").count()},
+            "unverified": access.filter(REGISTRY["statutory-rules"]).filter(Q(end__isnull=True) | Q(end__gte=t), verified_by="").count(), "approvals": approvals(request.user, 5)}
+
+
+def hr_head(request, access):
+    """The HR Command Centre."""
+    from core.models import Checklist
+    from org.models import HeadcountPlan
+    from relations.models import Case
+
+    _, x = scope_of(request, "dashboard.workforce")
+    people, ms = x.people(), [add_months(x.end.replace(day=1), -i) for i in reversed(range(6))]
+    plan = HeadcountPlan.objects.filter(x.at(), status="approved", year=tax_year(x.end)).aggregate(t=Sum("approved"))["t"] or 0
+    n = people.count()
+    p = Page(access, x)
+    funnel(p)
+    from people.models import Employee
+
+    joined, left, heads = [], [], []
+    for m in ms:
+        last = add_months(m, 1) - DAY
+        heads.append(x.people(min(last, timezone.localdate())).count())
+        joined.append(Employee.objects.filter(x.at(), joined_on__range=(m, last)).exclude(status="pre_joining").count())
+        left.append(Employee.objects.filter(x.at(), left_on__range=(m, last), status="separated").count())
+    cases = Case.objects.exclude(status="closed")
+    return {"numbers": {"employees": n, "approved": plan, "present": kpi_present(x), "vacancies": max(plan - n, 0), "onboarding": Checklist.objects.filter(x.emp(), kind="onboarding", completed_at__isnull=True).count(), "on_notice": people.filter(status="on_notice").count()},
+            "utilisation": float(kpis.percent(n, plan) or 0) if plan else None, "trend": {"labels": [f"{m:%b}" for m in ms], "headcount": heads, "joined": joined, "left": left}, "funnel": p.charts[0], "work": action_list(access, x), "approvals": approvals(request.user, 5),
+            "cases": {"open": cases.count(), "unassigned": cases.filter(investigator__isnull=True).count()}, "kpis": [{"key": k, "label": kpis.KPIS[k]["label"], "unit": kpis.KPIS[k]["unit"], "value": num(kpis.measured(k, timezone.localdate(), x.q))} for k in ("attendance_rate", "attrition_rate", "statutory_compliance", "ticket_sla")]}
+
+
+def num(v):
+    return float(v) if isinstance(v, Decimal) else v
+
+
+def management(request, access):
+    from core.models import MonitoringParameter
+
+    _, x = scope_of(request, "dashboard.executive")
+    p = Page(access, x)
+    DASHBOARDS["executive"][1](p)
+    targets = MonitoringParameter.objects.filter(active=True).order_by("name")
+    return {**p.out(), "targets": [{"name": t.name, "actual": num(t.actual), "target": num(t.target), "status": t.status, "label": t.get_status_display()} for t in targets], "approvals": approvals(request.user, 5)}
+
+
+def site_supervisor(request, access):
+    from org.models import Site
+    from workforce.models import FaceTemplate, KioskDevice, KioskReview, RosterEntry, Shift
+
+    t = timezone.localdate()
+    sites = access.filter(REGISTRY["sites"]).filter(pk__in=[s for a in access.assignments if a["key"] == "site_supervisor" for s in a["sites"]])
+    site = sites.filter(pk=request.GET.get("site") if request.GET.get("site", "").isdigit() else 0).first() or sites.first()
+    if not site:
+        return {"no_site": True}
+    people = list(access.employees("attendance-days").filter(Q(site=site) | Q(deployments__site=site, deployments__end__isnull=True), status__in=["active", "on_notice"], joined_on__lte=t).select_related("designation", "site").distinct().order_by("code"))
+    who = presence(people, t)
+    roster = RosterEntry.objects.filter(employee__in=people, date=t, week_off=False)
+    phones = KioskDevice.objects.filter(site=site, active=True)
+    return {"site": {"id": site.pk, "name": site.name}, "sites": [{"id": s.pk, "name": s.name} for s in Site.objects.filter(pk__in=sites)], "date": t, "workers": len(people), "states": {k: sum(1 for w in who if w["state"] == k) for k in ("in", "missing", "leave", "off", "out")}, "people": who[:300],
+            "shifts": [{"name": s.name, "count": s.n} for s in Shift.objects.annotate(n=Count("rosterentry", filter=Q(rosterentry__in=roster))).filter(n__gt=0)], "reviews": KioskReview.objects.filter(site=site, status="open").count(), "phones": [{"id": d.pk, "name": d.name, "last_seen": d.last_seen} for d in phones],
+            "registered": FaceTemplate.objects.filter(employee__in=people).count(), "approvals": approvals(request.user, 5), "tasks": tasks(request.user, 5)}
+
+
+def sysadmin(request, access):
+    from core.models import AutomationRun, Connector, ConnectorLog, User, UserSession
+
+    now = timezone.now()
+    users = User.objects.filter(is_active=True)
+    staff = users.filter(candidate__isnull=True)
+    from ai.models import AiFeature
+
+    return {"users": staff.count(), "no_role": staff.filter(user_roles__isnull=True).count(), "admins": staff.filter(user_roles__role__key__in=["sysadmin", "hr_head"]).distinct().count(), "admins_without_mfa": staff.filter(user_roles__role__key__in=["sysadmin", "hr_head", "payroll"], mfa_enabled=False).distinct().count(),
+            "sessions": UserSession.objects.filter(ended_at__isnull=True, last_seen__gte=now - DAY / 24).count(), "connectors": [{"id": c.pk, "name": c.name, "status": c.status, "label": c.get_status_display(), "enabled": c.enabled, "checked": c.last_checked, "error": c.last_error} for c in Connector.objects.order_by("name")],
+            "failed_sends": ConnectorLog.objects.filter(status__in=["failed", "given_up"], at__gte=now - DAY * 7).count(), "failed_rules": AutomationRun.objects.filter(ok=False, at__gte=now - DAY * 7).count(), "ai": AiFeature.objects.filter(key__isnull=False, enabled=True).count(), "tasks": tasks(request.user, 5)}
+
+
+def candidate(request, access):
+    from talent.careers import PUBLIC_STAGE
+
+    c = request.user.candidate
+    if not c:
+        raise Http404
+    return {"name": c.name, "applications": [{"id": a.pk, "reference": a.reference, "job": a.job.title, "company": a.job.company.name, "stage": PUBLIC_STAGE.get(a.stage, "Being reviewed"), "applied_on": a.applied_on, "interviews": [{"at": i.starts_at, "place": i.place, "mode": i.get_mode_display(), "minutes": i.minutes} for i in a.interviews.filter(status="scheduled", starts_at__gte=timezone.now())]} for a in c.applications.select_related("job__company")],
+            "offers": [{"id": o.pk, "designation": str(o.designation), "company": o.application.job.company.name, "annual_ctc": o.annual_ctc, "breakup": o.breakup, "joining_on": o.joining_on, "expires_on": o.expires_on, "response": o.response, "label": o.get_response_display(), "letter": o.letter_id} for o in access.filter(REGISTRY["offers"]).exclude(response__in=["not_sent", "superseded"]).select_related("application__job__company", "designation")],
+            "documents": [{"id": d.pk, "type": str(d.type), "status": d.get_status_display(), "remarks": d.remarks} for d in c.documents.select_related("type")], "tasks": tasks(request.user, 20)}
+
+
+HOMES = {"employee": employee, "manager": manager, "recruiter": recruiter, "hr_exec": hr_exec, "payroll": payroll, "hr_head": hr_head, "management": management, "site_supervisor": site_supervisor, "sysadmin": sysadmin, "candidate": candidate}
+
+
+class Home(APIView):
+    @docs("home", "The home screen for one of the person's roles", tag="Me")
+    def get(self, request, role):
+        access = Access.of(request.user)
+        if role not in access.roles or role not in HOMES:
+            raise Http404
+        return Response({"role": role, **HOMES[role](request, access)})

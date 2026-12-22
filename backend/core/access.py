@@ -46,6 +46,8 @@ pseudo("field.private", FIELD_CLASSES["private"], "Sensitive fields", hr_exec="s
 pseudo("field.medical", FIELD_CLASSES["medical"], "Sensitive fields", hr_exec="scope:v", hr_head="all:v", payroll="scope:v")
 pseudo("field.candidate_pay", FIELD_CLASSES["candidate_pay"], "Sensitive fields", recruiter="all:v", hr_exec="scope:v", hr_head="all:v")
 
+pseudo("permissions", "Permission matrix", "platform", sysadmin="all:vu", hr_head="all:vu")
+
 
 def parse(grant):
     """'scope:vcu' -> [('view', 'scope'), ('create', 'scope'), ...]"""

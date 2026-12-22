@@ -11,6 +11,10 @@ ignore = ["E701", "E702", "E731", "B008", "B904", "B905", "S101", "DJ001", "DJ00
 "core/api.py" = ["B023"]
 "conftest.py" = ["S106", "E402"]
 "tests/*" = ["S105", "S106", "S311"]
+"core/menus.py" = ["E501"]
+"payroll/views.py" = ["E501"]
+"engagement/views.py" = ["E501"]
+"analytics/homes.py" = ["E501"]
 "seed/*" = ["S311", "S105", "S106", "E501"]
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"

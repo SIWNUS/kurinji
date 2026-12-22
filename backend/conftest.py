@@ -1,5 +1,6 @@
 """Shared test setup. Every test database gets the same system setup data as a real installation."""
 import os
+import pathlib
 
 os.environ.setdefault("DEBUG", "1")
 os.environ.setdefault("FACE_ADAPTER", "fake")
@@ -30,6 +31,52 @@ def django_db_setup(django_db_setup, django_db_blocker):
         for alias in ("default", "practice"):
             with use_db(alias):
                 run()
+
+
+@pytest.fixture(scope="session")
+def demo_data(django_db_setup, django_db_blocker):
+    """The invented group, in the practice test database. Kept between runs on the same day."""
+    from django.core.management import call_command
+    from django.utils import timezone
+
+    from core.db import use_db
+    from core.models import Setting
+    from seed import demo
+
+    with django_db_blocker.unblock(), use_db("practice"):
+        stamp = f"{timezone.localdate()} {pathlib.Path(demo.__file__).stat().st_mtime}"
+        if not Setting.objects.filter(key="demo-stamp", value=stamp).exists():
+            call_command("flush", database="practice", interactive=False, verbosity=0)
+            call_command("seed_demo", practice=True, size=90, jobs=1, verbosity=0)
+            Setting.objects.create(key="demo-stamp", value=stamp)
+
+
+ROLES = ["employee", "manager", "recruiter", "hr_exec", "payroll", "hr_head", "management", "site_supervisor", "sysadmin", "candidate"]
+
+
+@pytest.fixture
+def as_role(demo_data, db, settings):
+    """A signed-in browser for each role, working on the demo data through practice mode."""
+    from django.test import Client
+
+    from core.db import use_db
+    from core.models import User
+
+    settings.ALLOWED_HOSTS = ["*"]
+    live = User.objects.create_user(username="tester", full_name="Tester", password="x")
+
+    def sign_in(role):
+        with use_db("practice"):
+            u = User.objects.get(username=f"practice.{role}")
+        c = Client()
+        c.force_login(User.objects.get(pk=live.pk))
+        s = c.session
+        s["practice_user"] = u.pk
+        s.save()
+        c.person = u
+        return c
+
+    return sign_in
 
 
 @pytest.fixture(autouse=True)

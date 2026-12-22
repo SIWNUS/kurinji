@@ -6,7 +6,6 @@ from django.db.utils import IntegrityError
 from django.http import Http404
 from rest_framework import exceptions, status
 from rest_framework.response import Response
-from rest_framework.views import exception_handler
 
 log = logging.getLogger(__name__)
 
@@ -14,14 +13,16 @@ log = logging.getLogger(__name__)
 class Problem(Exception):
     """A business rule said no. The message must tell the person how to fix it."""
 
-    def __init__(self, message, field=None, code=400):
+    def __init__(self, message, field=None, code=400, kind=""):
         super().__init__(message)
-        self.message, self.field, self.code = message, field, code
+        self.message, self.field, self.code, self.kind = message, field, code, kind
 
 
 def handler(exc, context):
+    from rest_framework.views import exception_handler
+
     if isinstance(exc, Problem):
-        return Response({"detail": exc.message, **({"fields": {exc.field: [exc.message]}} if exc.field else {})}, status=exc.code)
+        return Response({"detail": exc.message, **({"fields": {exc.field: [exc.message]}} if exc.field else {}), **({"code": exc.kind} if exc.kind else {})}, status=exc.code)
     if isinstance(exc, ValidationError):
         fields = exc.message_dict if hasattr(exc, "error_dict") else {}
         return Response({"detail": " ".join(exc.messages), "fields": fields}, status=400)

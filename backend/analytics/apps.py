@@ -7,8 +7,7 @@ class Config(AppConfig):
 
     def ready(self):
         from importlib import import_module
-        from importlib.util import find_spec
 
-        for mod in ("resources", "flows"):
-            if find_spec(f"analytics.{mod}"):
-                import_module(f"analytics.{mod}")
+        for mod in ("dashboards",):
+
+            import_module(f"analytics.{mod}")

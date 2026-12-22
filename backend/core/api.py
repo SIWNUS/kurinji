@@ -11,7 +11,7 @@ from .models import AuditLog, Document
 from .resources import MODULES, REGISTRY
 from .serializers import serializer_for
 
-RESERVED = {"page", "page_size", "q", "sort", "fields"}
+RESERVED = {"page", "page_size", "q", "sort", "fields", "format_"}
 LABELS = dict(MODULES)
 
 

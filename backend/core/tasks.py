@@ -63,3 +63,44 @@ def deliver_later(connector_id, operation, payload):
     c = Connector.objects.filter(pk=connector_id, enabled=True).first()
     if c:
         deliver(c, operation, payload)
+
+
+@shared_task
+def reset_practice():
+    """Empties and refills the practice database. The alias is fixed, so this can never touch live records."""
+    from django.core.management import call_command
+
+    call_command("flush", database="practice", interactive=False, verbosity=0)
+    call_command("seed_demo", practice=True, size=90, verbosity=0)
+
+
+@shared_task
+def run_import(job_id, user_id, commit, practice=False):
+    from . import imports
+    from .db import use_db
+    from .errors import Problem
+    from .models import ImportJob, User
+
+    with use_db("practice" if practice else "default"):
+        job, user = ImportJob.objects.get(pk=job_id), User.objects.get(pk=user_id)
+        with acting(user, "import"):
+            def progress(n):
+                from django.core.cache import cache
+
+                cache.set(f"import:{job_id}", n, 3600)
+            try:
+                result, errors = imports.process(job, user, commit, progress)
+                stopped = commit and errors and not job.options.get("skip_errors")
+                job.result, job.errors = {**result, "running": False, "stopped": bool(stopped)}, errors[:2000]
+                job.status = "committed" if commit and not stopped else "checked"
+                if job.status == "committed":
+                    from .audit import note
+
+                    note("import", f"{job.kind}: {job.filename}", {k: [None, v] for k, v in result.items()}, "core.ImportJob", job.pk)
+                    job.rows = []  # personal data is not kept once it has been imported
+            except Problem as e:
+                job.result, job.errors, job.status = {"running": False}, [{"row": 0, "column": "", "error": e.message, "value": ""}], "failed"
+            except Exception:
+                log.exception("Import %s failed", job_id)
+                job.result, job.errors, job.status = {"running": False}, [{"row": 0, "column": "", "error": "The import stopped unexpectedly. Nothing was saved. Try again, or import fewer rows.", "value": ""}], "failed"
+            job.save()

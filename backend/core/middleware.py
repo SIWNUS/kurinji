@@ -55,13 +55,14 @@ class RequestContextMiddleware:
                 if practice and not request.path.startswith(("/api/auth/", "/api/kiosk/")):
                     with use_db("practice"):
                         pu = User.objects.filter(pk=practice, is_active=True).first()
-                        if pu:
-                            request.user = pu
-                            request._practice = True
-                            actor.set(Actor(pu.pk, client_ip(request), agent, "practice"))
-                            response = self.get_response(request)
-                            response.headers["X-Practice"] = "1"
-                            return response
+                        if not pu:  # the practice data was replaced; never fall through to live records
+                            request.session.pop("practice_user", None)
+                            return JsonResponse({"detail": "Practice mode has ended because its data was replaced. Turn it on again to go on practising.", "code": "practice_ended"}, status=409)
+                        request.user = pu
+                        actor.set(Actor(pu.pk, client_ip(request), agent, "practice"))
+                        response = self.get_response(request)
+                        response.headers["X-Practice"] = "1"
+                        return response
             return self.get_response(request)
         finally:
             actor.reset(token)

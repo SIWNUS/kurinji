@@ -4,9 +4,11 @@
 a range of days, calls it, and stores the results. Frozen days are never touched here; see `correct_frozen`.
 """
 import datetime
+from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
+from operator import itemgetter
 
 from django.db.models import Q
 from django.utils import timezone
@@ -158,6 +160,9 @@ def calculate_day(d: DayInput, p) -> DayResult:
 # ---------------------------------------------------------------- loading
 
 
+first = itemgetter(0)
+
+
 class Loader:
     """Everything needed to work out days for a batch of employees, in a fixed number of queries."""
 
@@ -173,6 +178,7 @@ class Loader:
         self.group_assign = []
         for a in ShiftAssignment.objects.filter(Q(employee__in=ids) | Q(employee__isnull=True)).filter(Q(end__isnull=True) | Q(end__gte=lo), start__lte=hi).select_related("shift").order_by("-start", "-id"):
             (self.assign[a.employee_id] if a.employee_id else self.group_assign).append(a)
+        self.group_assign.sort(key=lambda a: -(2 * bool(a.site_id) + bool(a.department_id)))  # the most specific rule wins
         self.punches = defaultdict(list)
         for p in Punch.objects.filter(employee__in=ids, ignored=False, at__gte=at(lo, datetime.time(0), "UTC"), at__lte=at(hi, datetime.time(23, 59), "UTC")).order_by("at", "id").values_list("employee", "at", "direction", "outside_fence"):
             self.punches[p[0]].append(p[1:])
@@ -247,7 +253,8 @@ class Loader:
                         passes += minutes(at(day, o.from_time, "UTC"), at(day, o.to_time, "UTC"))
                 else:
                     outdoor = o.kind
-        mine = [p for p in self.punches[emp.pk] if lo <= p[0] < hi]
+        every = self.punches[emp.pk]  # sorted by time
+        mine = every[bisect_left(every, lo, key=first):bisect_left(every, hi, key=first)]
         d = DayInput(day, shift, off, self.holiday(job, day), [(p[0], p[1]) for p in mine], leave, paid, outdoor, passes,
                      emp.joined_on <= day and (emp.left_on is None or day <= emp.left_on), job.category.pay_basis == "daily", job.site.timezone)
         return d, self.policy(job), any(p[2] for p in mine)
