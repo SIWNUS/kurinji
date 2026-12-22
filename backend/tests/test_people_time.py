@@ -48,7 +48,7 @@ def test_organisation_masters_can_all_be_kept_on_screen(web, w):
     add("cost-centres", company=c)
     add("profit-centres", company=c)
     add("projects", company=c, site=w.site.pk, start="2026-01-01")
-    add("document-types", category="certificate", has_expiry=True, remind_days=30)
+    add("document-types", category="certificate", has_expiry=True)
     assert unit and site
     for key, pk in made.items():
         row = head.send("patch", f"r/{key}/{pk}/", {"name": f"Changed {key}"})

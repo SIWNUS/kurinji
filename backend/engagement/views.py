@@ -214,7 +214,7 @@ class Person(APIView):
         out = {"record": detail(r, e, request.user), "tabs": []}
         for key, field in r.children:
             c = REGISTRY[key]
-            if access.can(c):
+            if e.pk in access.own_ids and access.can(c) or access.beyond_own(c, "view"):
                 n = access.filter(c).filter(**{field: pk}).order_by().count()
                 out["tabs"].append({"key": key, "label": c.label_plural, "count": n, "field": field, "create": access.can(c, "create") and c.creatable})
         return Response(out)

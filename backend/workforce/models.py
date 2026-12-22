@@ -111,7 +111,6 @@ class Punch(models.Model):
     match_score = models.DecimalField(max_digits=5, decimal_places=4, null=True, blank=True)
     verified_by = models.ForeignKey("core.User", models.SET_NULL, null=True, blank=True, related_name="+")
     ignored = models.BooleanField(default=False)
-    ignored_reason = models.CharField(max_length=80, blank=True)
     received_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

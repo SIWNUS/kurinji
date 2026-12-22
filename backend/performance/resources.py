@@ -11,7 +11,7 @@ from core.dates import DAY
 from core.errors import Problem
 from core.models import Notification
 from core.notify import notify, users_of
-from core.resources import HR_RECORD, MASTER, Action, F, Resource, register, simple
+from core.resources import HR_RECORD, MASTER, REGISTRY, Action, F, Resource, register, simple
 from people.models import Employee
 
 from . import learning
@@ -163,11 +163,13 @@ def manager_submit(obj, user, data):
 def calibrate(obj, user, data):
     if obj.employee_id == user.employee_id:
         raise Problem("Someone else must calibrate your appraisal.", code=403)
-    obj.final_rating, obj.calibration_note = rating(data), data["note"]
+    obj.final_rating, obj.calibration_note, obj.stage = rating(data), data["note"], "approval"
+    guide, text = obj.cycle.increment_guide.get(str(int(obj.final_rating))), ""
+    if obj.recommended_increment is None and guide is not None:
+        obj.recommended_increment = Decimal(str(guide))
+        text = f" The guide of this cycle suggests {guide}% for this rating."
     obj.save()
-    obj.stage = "approval"
-    obj.save()
-    return "Calibrated. The HR head can now approve it."
+    return "Calibrated. The HR head can now approve it." + text
 
 
 def approve_appraisal(obj, user, data):
@@ -182,7 +184,6 @@ def approve_appraisal(obj, user, data):
 def propose_increment(obj, user, data):
     """Turns the recommendation into a movement request, which people approve like any other."""
     from core import services
-    from core.resources import REGISTRY
 
     s = obj.employee.salaries.filter(end__isnull=True).first()
     if not s or not s.annual_ctc:
@@ -361,7 +362,24 @@ def verify_skill(obj, user, data):
 simple("employee-skills", m.EmployeeSkill, "skills", {**TEAM, "hr_exec": "scope:vcudxip", "manager": "team:vcup"}, emp_path="employee", label="Employee skill", filters=("employee", "skill", "level", "verified"), search=("employee__search", "skill__name"), natural_key=("employee", "skill"), readonly=("verified",), list_fields=("employee", "skill", "level", "verified", "assessed_on"),
        actions=[Action("verify", "Verify the level", verify_skill, "process", [F("level", "int", "1 to 5", True)], primary=True)])
 simple("certifications", m.Certification, "skills", TEAM, emp_path="employee", filters=("employee", "expires_on"), search=("employee__search", "name"), date_field="expires_on", list_fields=("employee", "name", "issuer", "issued_on", "expires_on"))
-simple("career-paths", m.CareerPath, "careers", {k: v for k, v in L.items() if k != "site_supervisor"}, search=("name",), natural_key=("name",))
+
+
+def eligible(obj, user, data):
+    """Compares service and the last completed appraisal with the path. HR and the approvers decide on every promotion."""
+    q = Access.of(user).q(REGISTRY["employees"], "view")
+    rows, today = [], timezone.localdate()
+    last = {e: r for e, r in m.Appraisal.objects.filter(stage="completed", employee__designation=obj.from_designation).order_by("completed_at").values_list("employee", "final_rating")}
+    for e in Employee.objects.filter(q, designation=obj.from_designation, status__in=["active", "notice"]).order_by("code"):
+        months, score = (today.year - e.joined_on.year) * 12 + today.month - e.joined_on.month - (today.day < e.joined_on.day), last.get(e.pk)
+        why = [t for t in (f"{obj.min_service_months - months} more months of service" if months < obj.min_service_months else "", "no completed appraisal" if score is None else f"rating below {obj.min_rating}" if score < obj.min_rating else "") if t]
+        rows.append({"code": e.code, "name": e.name, "months_of_service": months, "last_rating": str(score or "–"), "eligible": "No: " + ", ".join(why) if why else "Yes"})
+    rows.sort(key=lambda r: r["eligible"] != "Yes")
+    n = sum(r["eligible"] == "Yes" for r in rows)
+    return {"detail": f"{n} of {len(rows)} people can be considered for {obj.to_designation}." if rows else f"Nobody works as {obj.from_designation} now.", "rows": rows}
+
+
+simple("career-paths", m.CareerPath, "careers", {k: v for k, v in L.items() if k != "site_supervisor"}, search=("name",), natural_key=("name",), list_fields=("name", "from_designation", "to_designation", "min_service_months", "min_rating"),
+       actions=[Action("eligible", "See who is eligible", eligible, "update", primary=True)])
 simple("development-plans", m.DevelopmentPlan, "careers", TEAM, emp_path="employee", filters=("employee", "status"), list_fields=("employee", "goal", "skill", "due", "status"))
 simple("talent-reviews", m.TalentReview, "careers", {"hr_exec": "scope:vcux", "hr_head": "all:vcudx"}, emp_path="employee", label="Talent review", filters=("performance", "potential", "high_potential", "flight_risk"), search=("employee__search",), list_fields=("employee", "reviewed_on", "performance", "potential", "high_potential", "flight_risk"),
        clean=lambda self, o, u, c: _grid(o))

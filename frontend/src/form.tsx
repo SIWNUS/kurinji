@@ -4,7 +4,7 @@ import { money, sentence } from "./format";
 import { Icon } from "./icons";
 import { Button } from "./ui";
 
-export type Field = { name: string; label: string; type: string; help?: string; readonly?: boolean; required?: boolean; default?: any; sensitive?: string | null; staff?: boolean; options?: any[] | null; target?: string | null; multiple?: boolean; shape?: string | null; computed?: boolean };
+export type Field = { name: string; label: string; type: string; help?: string; readonly?: boolean; required?: boolean; default?: any; sensitive?: string | null; staff?: boolean; options?: any[] | null; colleagues?: boolean; target?: string | null; multiple?: boolean; shape?: string | null; computed?: boolean };
 type Opt = { id: number; label: string };
 export const options = (f: Field): [string, string][] => (f.options ?? []).map((o) => Array.isArray(o) ? [String(o[0]), o[1]] : [String(o), sentence(String(o))]);
 

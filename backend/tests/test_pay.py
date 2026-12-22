@@ -277,3 +277,36 @@ def test_benefits_from_scheme_to_salary_and_claim(web, w, hr, me, today):
 
     scan(today)
     assert Notification.objects.filter(title__icontains="renewal").exists()
+
+
+def test_the_settlement_takes_every_open_item(web, w, pay, today):
+    """Worked out by hand: basic 26,000 for a whole month of notice, so there is no shortfall."""
+    from core.models import Checklist, ChecklistItem
+    from payroll.models import Claim, ClaimType, PayAdjustment, SalaryComponent, Settlement, TravelRequest
+    from payroll.process import calculate_settlement
+    from people.models import Asset, AssetAllocation
+    from separation.models import ExitCase
+    from workforce.models import LeaveLedger, LeavePolicy
+
+    e = w.employee(joined=D(2026, 1, 1), amounts={"BASIC": "26000"}, pf_member=False)
+    w.lock(w.pay(e, *OCT))
+    w.attend(e, *NOV)
+    LeavePolicy.objects.filter(leave_type=w.leave).update(encash_max=5)
+    LeaveLedger.objects.create(employee=e, leave_type=w.leave, date=D(2026, 11, 1), days=3, kind="opening")
+    PayAdjustment.objects.create(employee=e, component=SalaryComponent.objects.get(code="INCENTIVE"), amount=1500, pay_on=D(2026, 11, 10), reason="Target met", status="approved")
+    t = ClaimType.objects.create(name="Taxi", needs_bill=False)
+    Claim.objects.create(employee=e, type=t, expense_date=D(2026, 11, 3), amount=700, pay_with="separate", status="approved")
+    TravelRequest.objects.create(employee=e, purpose="Audit", destination="Chennai", start=D(2026, 11, 3), end=D(2026, 11, 4), estimated_cost=2000, advance_paid=1000, status="approved")
+    AssetAllocation.objects.create(asset=Asset.objects.create(tag="L1", name="Laptop"), employee=e, issued_on=D(2026, 1, 1), returned_on=D(2026, 11, 30), condition="Broken screen", recovery_amount=2500, remarks="Agreed in writing")
+    c = Checklist.objects.create(title="Exit", employee=e, kind="exit_clearance")
+    ChecklistItem.objects.create(checklist=c, title="Return tools", department="stores", recovery_amount=300, status="done")
+    x = ExitCase.objects.create(employee=e, kind="resignation", status="approved", notice_given_on=D(2026, 11, 1), notice_days=30, last_day=D(2026, 11, 30))
+    s = calculate_settlement(Settlement.objects.create(exit=x, employee=e, due=D(2026, 12, 2)), w.preparer)
+    got = {}
+    for i in s.lines:
+        got[i["code"]] = got.get(i["code"], N(0)) + N(i["amount"])
+    # 3 days of leave: 26,000 / 26 x 3 = 3,000. No gratuity before five years.
+    assert (got["BASIC"], got["INCENTIVE"], got["LEAVE_ENC"], got["REIMB"]) == (26000, 1500, 3000, 700)
+    assert (got["TRAVEL_REC"], got["ASSET_REC"], got["CLEAR_REC"]) == (-1000, -2500, -300)
+    assert "GRATUITY" not in got and "NOTICE_REC" not in got and all(i["explanation"] for i in s.lines)
+    assert s.net == s.payable - s.recoverable

@@ -77,6 +77,7 @@ AUTOMATION = [
     ("last-day", "Turn off access after the last working day", "lastday.reached", -1, 0, [], "revoke_access", [], "", "", 0, []),
     ("settlement-overdue", "Final settlement overdue", "settlement.overdue", -1, 2, [], "notify", ["role:hr_exec", "role:payroll"], "The final settlement of {{ employee_name }} is overdue", "It was due on {{ date }}.", 3, ["role:hr_head"]),
     # useful extras
+    ("asset-replacement", "Safety equipment or uniform to replace", "asset.replacement", 7, 7, [], "notify", ["role:hr_exec", "role:site_supervisor"], "{{ employee_name }} needs a new {{ asset }} by {{ date }}", "Record the return of the old item, then issue a new one.", 0, []),
     ("document-expiry", "Employee document expiring", "document.expiring", 30, 10, [], "notify", ["employee", "role:hr_exec"], "A document of {{ employee_name }} expires on {{ date }}", "Upload the renewed document.", 0, []),
     ("training-overdue", "Mandatory training overdue", "training.overdue", -1, 7, [], "notify", ["employee", "manager"], "Mandatory training for {{ employee_name }} is overdue", "It was due on {{ date }}.", 14, ["role:hr_exec"]),
     ("workorder-expiry", "Work order expiring", "workorder.ending", 30, 10, [], "notify", ["role:hr_exec"], "Work order {{ number }} ends on {{ date }}", "Renew it before the workers' deployment ends.", 0, []),

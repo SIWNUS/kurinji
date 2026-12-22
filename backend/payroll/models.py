@@ -31,7 +31,7 @@ class SalaryComponent(Base):
     bonus_wage = models.BooleanField(default=False)
     code_exclusion = models.BooleanField(default=False, help_text="An exclusion under the labour codes, tested against the 50% limit.")
     variable = models.BooleanField(default=False, help_text="Entered each month instead of coming from the structure.")
-    in_ctc = models.BooleanField(default=True)
+    in_ctc = models.BooleanField("Part of the CTC", default=True, help_text="Switch off for pay that comes on top of the CTC.")
     ledger_code = models.CharField(max_length=30, blank=True)
     order = models.PositiveIntegerField(default=10)
     active = models.BooleanField(default=True)

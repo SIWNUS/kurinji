@@ -120,7 +120,6 @@ class DocumentType(Master):
     category = models.CharField(max_length=20, choices=choices("identity", "education", "experience", "statutory", "medical", "certificate", "contractor", "other"), default="other")
     mandatory = models.BooleanField(default=False)
     has_expiry = models.BooleanField(default=False)
-    remind_days = models.PositiveIntegerField(default=30)
 
 
 class HolidayCalendar(Master):

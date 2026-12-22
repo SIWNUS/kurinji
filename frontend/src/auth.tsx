@@ -27,10 +27,10 @@ function Reset() {
   const [url] = useSearchParams(), [error, setError] = useState(""), [done, setDone] = useState(""), { run, busy } = useRun();
   return <Gate title="Choose a password"><form onSubmit={(e) => { const v = values(e); if (v.new !== v.again) { setError("The two passwords are different. Type them again."); return; } void run(() => api("auth/reset/", { token: url.get("token"), new: v.new }), { ok: null, quiet: true, onError: (x) => setError(x.message) }).then((r) => r && setDone(r.detail)); }}><h1>Choose a password</h1>{error && !done && <div className="note bad-n" role="alert">{error}</div>}{done ? <><div className="note good-n">{done}</div><Link className="btn main-btn" to="/login">Sign in</Link></> : <><Text label="New password" name="new" type="password" auto="new-password" hint="At least 10 characters. A few unrelated words work well." /><Text label="Type it again" name="again" type="password" auto="new-password" /><Button type="submit" kind="main" busy={busy}>Set password</Button></>}</form></Gate>;
 }
-function Candidate({ again }: { again: () => void }) {
+function Candidate() {
   const [url] = useSearchParams(), token = url.get("token"), [error, setError] = useState(""), { run, busy } = useRun();
   if (!token) return <Ask title="See your application" about="Type the email address you applied with. We will send a link that opens your application." label="Email address" name="email" path="auth/candidate-link/again/" button="Send me a link" />;
-  return <Gate title="Your application"><div className="box"><h1>Open your application</h1><p className="soft">This link is only for you. Do not share it.</p>{error && <div className="note bad-n" role="alert">{error} <Link to="/candidate-link">Send a new link</Link></div>}<Button kind="main" busy={busy} onClick={() => void run(() => api("auth/candidate-link/", { token }), { ok: null, quiet: true, onError: (e) => setError(e.message) }).then((r) => { if (r) { history.replaceState(null, "", "/"); again(); } })}>Open my application</Button></div></Gate>;
+  return <Gate title="Your application"><div className="box"><h1>Open your application</h1><p className="soft">This link is only for you. Do not share it.</p>{error && <div className="note bad-n" role="alert">{error} <Link to="/candidate-link">Send a new link</Link></div>}<Button kind="main" busy={busy} onClick={() => void run(() => api("auth/candidate-link/", { token }), { ok: null, quiet: true, onError: (e) => setError(e.message) }).then((r) => { if (r) { location.replace("/"); } })}>Open my application</Button></div></Gate>;
 }
 /** After a temporary password was given, nothing else opens until it is changed. */
 export function NewPassword({ done }: { done: () => void }) {
@@ -39,5 +39,5 @@ export function NewPassword({ done }: { done: () => void }) {
 }
 export function AuthRoutes({ sso, again }: { sso: boolean; again: () => void }) {
   const at = useLocation();
-  return <Routes key={at.pathname}><Route path="/forgot" element={<Ask title="Forgot password" about="Type your email or worker code. If your account has an email address, we will send a link to it." label="Email or worker code" name="username" path="auth/forgot/" button="Send me a link" />} /><Route path="/reset" element={<Reset />} /><Route path="/candidate-link" element={<Candidate again={again} />} /><Route path="*" element={<SignIn sso={sso} again={again} />} /></Routes>;
+  return <Routes key={at.pathname}><Route path="/forgot" element={<Ask title="Forgot password" about="Type your email or worker code. If your account has an email address, we will send a link to it." label="Email or worker code" name="username" path="auth/forgot/" button="Send me a link" />} /><Route path="/reset" element={<Reset />} /><Route path="/candidate-link" element={<Candidate />} /><Route path="*" element={<SignIn sso={sso} again={again} />} /></Routes>;
 }

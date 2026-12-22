@@ -7,7 +7,7 @@ from core import workflow as wf
 from core.automation import dates, emit, event
 from core.db import atomic
 from core.errors import Problem
-from core.resources import HR_RECORD, Action, F, Resource, register, simple
+from core.resources import HR_RECORD, Action, F, Resource, low, register, simple
 
 from . import models as m
 from . import services
@@ -179,6 +179,11 @@ class EmployeeDocuments(Resource):
     readonly = ("status",)
     staff_fields = ("remarks",)
     grants = {"employee": "own:vc", "hr_exec": "scope:vcudxp", "hr_head": "all:vcudxp"}
+
+    def clean(self, obj, user, created):
+        if obj.type.has_expiry and not obj.expires_on:
+            raise Problem(f"Enter the date on which this {low(obj.type.name)} expires.", "expires_on")
+
     actions = [Action("verify", "Verify", verify_doc("verified"), "process", when=lambda d: d.status != "verified", primary=True),
                Action("reject", "Reject", verify_doc("rejected"), "process", [F("remarks", required=True)], when=lambda d: d.status != "rejected", danger=True)]
 
@@ -415,6 +420,11 @@ def _probation(a, b):
 @dates("contract.ending", "A contract is about to end", url="/r/contracts/{id}")
 def _contract(a, b):
     return [(c, c.end) for c in m.Contract.objects.filter(end__range=(a, b), status="approved", completed_on__isnull=True, renewals__isnull=True, employee__status__in=ACTIVE).select_related("employee")]
+
+
+@dates("asset.replacement", "Safety equipment or a uniform is due for replacement", url="/r/asset-allocations/{id}")
+def _replacement(a, b):
+    return [(x, x.replacement_due) for x in m.AssetAllocation.objects.filter(replacement_due__range=(a, b), returned_on__isnull=True, employee__status__in=ACTIVE).select_related("employee", "asset")]
 
 
 @dates("document.expiring", "An employee document is about to expire", url="/r/employee-documents/{id}")

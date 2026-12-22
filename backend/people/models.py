@@ -283,7 +283,7 @@ class AssetAllocation(EmployeeChild):
     returned_on = models.DateField(null=True, blank=True)
     condition = models.CharField(max_length=20, choices=choices("good", "damaged", "lost"), default="good")
     recovery_amount = Money(help_text="Agreed and lawful recovery for loss or damage.")
-    replacement_due = models.DateField(null=True, blank=True)
+    replacement_due = models.DateField(null=True, blank=True, help_text="A reminder is sent before this date.")
     remarks = models.CharField(max_length=250, blank=True)
 
     def __str__(self):

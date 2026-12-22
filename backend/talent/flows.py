@@ -1,5 +1,6 @@
 """Recruitment steps that touch more than one record."""
 import datetime
+from decimal import Decimal
 
 from django.utils import timezone
 
@@ -11,7 +12,7 @@ from core.letters import issue
 from core.models import Checklist, ChecklistItem, ChecklistTemplateItem, User
 from core.notify import notify
 
-from .models import STAGES, Application, Candidate, Interview, Job, Offer, Requisition, StageChange
+from .models import STAGES, Application, Candidate, Interview, Job, Offer, RecruitmentCost, Requisition, StageChange
 
 LABEL = dict(STAGES)
 
@@ -257,6 +258,8 @@ def convert(offer, user, code=None):
         c.employee = e
         c.save()
         move(app, "hired", user)
+        if c.source == "agency" and c.agency and c.agency.fee_percent:
+            RecruitmentCost.objects.create(job=job, agency=c.agency, kind="agency_fee", amount=(offer.annual_ctc * c.agency.fee_percent / 100).quantize(Decimal("0.01")), date=offer.joining_on, created_by=user)
         if job.applications.filter(stage="hired").count() >= job.openings:
             job.status = "filled"
             job.save()

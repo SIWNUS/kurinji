@@ -512,6 +512,14 @@ class Enrolments(Resource):
         if s.capacity and created and open_.count() >= s.capacity:
             raise Problem(f"{s.name} is full ({s.capacity}).", "scheme")
 
+    def saved(self, obj, user, created):
+        people = list(obj.dependants.all())
+        if people and not obj.scheme.covers_dependants:
+            raise Problem(f"{obj.scheme.name} covers only the employee.", "dependants")
+        wrong = next((p for p in people if p.employee_id != obj.employee_id or not p.dependent), None)
+        if wrong:
+            raise Problem(f"{wrong.name} is not recorded as a dependant of {obj.employee.name}.", "dependants")
+
 
 simple("medical-claims", m.MedicalClaim, "benefits", {"employee": "own:vc", "hr_exec": "scope:vcux", "hr_head": "all:vcux"}, emp_path="employee", staff_fields=("settled_amount", "status"), sensitive={"patient": "medical", "hospital": "medical", "amount": "medical", "settled_amount": "medical", "treated_on": "medical"}, filters=("employee", "status"), list_fields=("employee", "patient", "treated_on", "amount", "settled_amount", "status"))
 

@@ -103,6 +103,19 @@ def workforce(p):
     p.groups("By gender", now, "gender", labels=dict(Employee._meta.get_field("gender").choices), fold=True)
 
 
+def budget(x, field, by=None):
+    """Approved yearly plan for the financial year at the end of the period."""
+    from org.models import HeadcountPlan
+
+    qs = HeadcountPlan.objects.filter(x.at(), status="approved", year=tax_year(x.end))
+    return dict(qs.order_by().values_list(by).annotate(t=Sum(field))) if by else qs.aggregate(t=Sum(field))["t"] or 0
+
+
+def budget_year(x):
+    first = x.end.replace(year=x.end.year - (x.end.month < 4), month=4, day=1)
+    return first, x.end
+
+
 @dashboard("manpower", "Manpower", **HRX, recruiter="all:v")
 def manpower(p):
     from org.models import HeadcountPlan
@@ -208,7 +221,8 @@ def attendance(p):
     p.chart("Attendance rate, day by day", "line", [f"{d:%d %b}" for d in ds], [("Attendance", [kpis.percent(*rows[d]) for d in ds])], "%")
     p.groups("How days were spent", AttendanceDay.objects.filter(x.emp(), date__range=(x.start, x.end)), "status", name="Days", labels=dict(DAY_STATUS))
     by = AttendanceDay.objects.filter(x.emp(), date__range=(x.start, x.end), overtime_minutes__gt=0).order_by().values_list("employee__site__name").annotate(t=Sum("overtime_minutes")).order_by("-t")[:12]
-    p.chart("Overtime hours, by site", "bar", [r[0] for r in by], [("Hours", [round(r[1] / 60, 1) for r in by])], "h")
+    plan = budget(x, "overtime_budget_hours", by="site__name")
+    p.chart("Overtime hours and monthly budget, by site", "bar", [r[0] for r in by], [("Hours", [round(r[1] / 60, 1) for r in by]), ("Budget", [plan.get(r[0], 0) for r in by])], "h")
 
 
 @dashboard("leave", "Leave", **HRX, site_supervisor="site:v", manager="team:v")
@@ -311,6 +325,8 @@ def training(p):
     qs = Enrolment.objects.filter(x.emp(), status="approved")
     p.kpi("training_completion")
     p.kpi("training_hours")
+    year = budget_year(x)
+    p.card("Training spending this year", TrainingSession.objects.filter(x.at(), start__range=year).aggregate(t=Sum("actual_cost"))["t"] or 0, "₹", link="/r/training-sessions", need="training-sessions", hint=f"Budget for the year: ₹{budget(x, 'training_budget'):,.0f}")
     p.card("Mandatory training overdue", qs.filter(course__mandatory=True, completed_on__isnull=True, due__lt=t).count(), link="/r/enrolments", need="enrolments", tone="bad")
     p.card("Certificates expiring in 30 days", qs.filter(expires_on__range=(t, t + DAY * 30)).count(), link="/r/enrolments", need="enrolments")
     p.card("Sessions planned", TrainingSession.objects.filter(x.at(), status="planned", start__gte=t).count(), link="/r/training-sessions", need="training-sessions")
@@ -406,6 +422,8 @@ def cost(p):
     p.kpi("cost_per_hire")
     hire = RecruitmentCost.objects.filter(x.at("job__company", "job__site"), date__range=(x.start, x.end)).aggregate(t=Sum("amount"))["t"] or 0
     p.card("Recruitment spending", hire, "₹")
+    spent = RecruitmentCost.objects.filter(x.at("job__company", "job__site"), date__range=budget_year(x)).aggregate(t=Sum("amount"))["t"] or 0
+    p.card("Recruitment spending this year", spent, "₹", hint=f"Budget for the year: ₹{budget(x, 'recruitment_budget'):,.0f}")
     ms = months(x)
     p.chart("Payroll cost against budget", "bar", [f"{m:%b %Y}" for m in ms], [("Actual", [kpis.payroll_cost(Scope(m, add_months(m, 1) - DAY, x.q)) for m in ms]), ("Budget", [kpis.salary_budget(Scope(m, add_months(m, 1) - DAY, x.q)) / 12 for m in ms])], "₹")
     money_by(p, "Cost, by department", "department__name")

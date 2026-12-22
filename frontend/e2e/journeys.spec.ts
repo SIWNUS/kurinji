@@ -3,12 +3,12 @@ import { expect, test } from "@playwright/test";
 import { approve, as, create, iso, press, read, said } from "./help";
 
 test.setTimeout(170_000);
-const APPROVERS = ["manager", "management", "hr_exec", "hr_head", "payroll", "payroll2"];
+const APPROVERS = ["manager", "hr_exec", "hr_head", "payroll", "payroll2", "management"];
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
 /** The test server writes its mail to a log. A candidate opens the link in the newest one. */
 async function mailedLink(to: string, part: string) {
   for (let i = 0; i < 40; i++) {
-    const mails = readFileSync(process.env.E2E_MAIL!, "utf8").split("-".repeat(79)).filter((m) => m.includes(`To: ${to}`));
+    const mails = readFileSync(process.env.E2E_MAIL!, "utf8").split("-".repeat(79)).filter((m) => m.includes(`To: ${to}`)).map((m) => m.includes("quoted-printable") ? m.replace(/=\r?\n/g, "").replace(/=3D/g, "=") : m);
     const link = mails.reverse().map((m) => m.match(/https?:\/\/\S+/g)?.find((u) => u.includes(part))).find(Boolean);
     if (link) return link;
     await new Promise((ok) => setTimeout(ok, 250));
@@ -25,7 +25,7 @@ test("from a requisition to a new employee", async ({ browser }) => {
 
   const r = await as(browser, "recruiter");
   await r.goto(`/r/requisitions/${req}`);
-  let job = (await read(r, `r/jobs/?requisition=${req}&q=${stamp}`)).results[0]?.id as number | undefined;
+  const job = (await read(r, `r/jobs/?requisition=${req}&q=${stamp}`)).results[0]?.id as number | undefined;
   expect(job, "the approval opens a job by itself").toBeTruthy();
   await r.goto(`/r/jobs/${job}`);
   await r.getByRole("button", { name: "Edit" }).click();
@@ -66,6 +66,7 @@ test("from a requisition to a new employee", async ({ browser }) => {
   await press(r, "Send to candidate");
 
   await outside.goto(await mailedLink(email, "token="));
+  await outside.getByRole("button", { name: "Open my application" }).click();
   await expect(outside.locator("#main h1")).toBeVisible();
   await outside.getByRole("link", { name: "Read and answer" }).click();
   await press(outside, "Accept this offer", { name: "Asha Example" });

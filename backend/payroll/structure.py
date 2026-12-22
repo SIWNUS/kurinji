@@ -41,7 +41,7 @@ def breakup(structure, annual_ctc):
     """Monthly amounts by component code. A balance line takes whatever is left, so the parts add up to the CTC."""
     monthly = paise(Decimal(annual_ctc) / 12)
     names = {"CTC": monthly}
-    out, balance = {}, None
+    out, balance, outside = {}, None, ZERO
     for line in structure.lines.select_related("component", "of_component").order_by("order", "id"):
         code = line.component.code
         if line.calc == "balance":
@@ -59,8 +59,10 @@ def breakup(structure, annual_ctc):
         else:
             v = evaluate(line.formula, names)
         names[code] = out[code] = paise(max(v, ZERO))
+        if not line.component.in_ctc:
+            outside += out[code]  # paid on top of the CTC
     if balance:
-        left = monthly - sum(out.values())
+        left = monthly - sum(out.values()) + outside
         if left < 0:
             raise Problem(f"The components add up to more than the CTC by ₹{-left:,.2f} a month. Lower a component or raise the CTC.", "annual_ctc")
         out[balance] = left
