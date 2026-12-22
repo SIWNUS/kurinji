@@ -57,7 +57,7 @@ def note(action, label, changes=None, model="system", object_id="", restricted=F
 
 
 def tracked(sender):
-    return getattr(sender, "AUDIT", False) and not muted.get()
+    return getattr(sender, "AUDIT", False)
 
 
 def before(sender, instance, raw=False, **kw):
@@ -68,6 +68,8 @@ def before(sender, instance, raw=False, **kw):
 
 def after(sender, instance, created, raw=False, **kw):
     if not tracked(sender) or raw:
+        return
+    if created and muted.get():
         return
     now = snapshot(instance)
     if created:
@@ -85,7 +87,7 @@ def deleted(sender, instance, **kw):
 
 
 def m2m(sender, instance, action, pk_set, model, **kw):
-    if action in ("post_add", "post_remove") and pk_set and tracked(type(instance)):
+    if action in ("post_add", "post_remove") and pk_set and tracked(type(instance)) and not muted.get():
         ids = sorted(pk_set)
         record(instance, "update", {str(model._meta.verbose_name_plural): [None, ids] if action == "post_add" else [ids, None]})
 

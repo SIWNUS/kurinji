@@ -1,6 +1,7 @@
 """Shared test setup. Every test database gets the same system setup data as a real installation."""
 import os
 import pathlib
+import re
 
 os.environ.setdefault("DEBUG", "1")
 os.environ.setdefault("FACE_ADAPTER", "fake")
@@ -11,44 +12,90 @@ from decimal import Decimal  # noqa: E402
 
 import pytest  # noqa: E402
 
+HERE = pathlib.Path(__file__).parent
+
+
+def fingerprint():
+    """Changes when anything that shapes a fresh database changes, so a stale test database is never used."""
+    import hashlib
+
+    h = hashlib.sha256()
+    for f in sorted([*HERE.glob("*/migrations/*.py"), *HERE.glob("seed/*.py")]):
+        h.update(f.read_bytes())
+    for f in sorted(HERE.glob("*/resources*.py")):
+        h.update("".join(re.findall(r"grants\b.*|\"(?:own|team|site|scope|all):\w+\"", f.read_text())).encode())
+    return h.hexdigest()[:10]
+
+
+def admin_sql(sql, *args, fetch=False):
+    import psycopg
+    from django.db import connections
+
+    p = connections["default"].get_connection_params()
+    with psycopg.connect(host=p.get("host"), port=p.get("port"), user=p.get("user"), password=p.get("password"), dbname="postgres", autocommit=True) as c:
+        cur = c.execute(sql, args or None)
+        return cur.fetchall() if fetch else None
+
 
 @pytest.fixture(scope="session")
-def django_db_modify_db_settings_xdist_suffix(request):
+def django_db_setup(request, django_db_blocker, tmp_path_factory):
+    """Builds one live and one practice database per version of the code, and gives each worker a copy."""
+    import fcntl
+    import tempfile
+
     from django.conf import settings
+    from django.core.management import call_command
+    from django.db import connections
 
-    suffix = getattr(request.config, "workerinput", {}).get("workerid", "")
-    for alias in ("default", "practice"):
-        base = settings.DATABASES[alias]["NAME"]
-        settings.DATABASES[alias].setdefault("TEST", {})["NAME"] = f"test_{base}{'_' + suffix if suffix else ''}"
-
-
-@pytest.fixture(scope="session")
-def django_db_setup(django_db_setup, django_db_blocker):
     from core.db import use_db
     from seed.system import run
 
-    with django_db_blocker.unblock():
-        for alias in ("default", "practice"):
-            with use_db(alias):
+    worker = getattr(request.config, "workerinput", {}).get("workerid", "main")
+    mark, today = fingerprint(), datetime.date.today().strftime("%m%d")
+    tpl = {"default": f"hrms_tpl_{mark}", "practice": f"hrms_tpl_{mark}_{today}"}
+
+    def connect(alias, name):
+        connections[alias].close()
+        settings.DATABASES[alias]["NAME"] = connections[alias].settings_dict["NAME"] = name
+
+    with django_db_blocker.unblock(), open(pathlib.Path(tempfile.gettempdir()) / "hrms-test-db.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        have = {r[0] for r in admin_sql("SELECT datname FROM pg_database WHERE datname LIKE 'hrms_tpl_%'", fetch=True)}
+        for old in have:
+            if not old.startswith(tpl["default"]) or old not in (tpl["default"], tpl["practice"], tpl["default"] + "_new"):
+                admin_sql(f'DROP DATABASE IF EXISTS "{old}" WITH (FORCE)')
+        build = f"{tpl['default']}_new"
+        if tpl["default"] not in have:
+            admin_sql(f'DROP DATABASE IF EXISTS "{build}" WITH (FORCE)')
+            admin_sql(f'CREATE DATABASE "{build}"')
+            connect("default", build)
+            call_command("migrate", database="default", interactive=False, verbosity=0)
+            with use_db("default"):
                 run()
+            connections["default"].close()
+            admin_sql(f'ALTER DATABASE "{build}" RENAME TO "{tpl["default"]}"')
+        if tpl["practice"] not in have:
+            admin_sql(f'DROP DATABASE IF EXISTS "{build}" WITH (FORCE)')
+            admin_sql(f'CREATE DATABASE "{build}" TEMPLATE "{tpl["default"]}"')
+            connect("practice", build)
+            with use_db("practice"):
+                call_command("seed_demo", practice=True, size=90, jobs=1, verbosity=0)
+            connections["practice"].close()
+            admin_sql(f'ALTER DATABASE "{build}" RENAME TO "{tpl["practice"]}"')
+        for alias in tpl:
+            name = f"test_hrms_{worker}{'_practice' if alias == 'practice' else ''}"
+            admin_sql(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+            admin_sql(f'CREATE DATABASE "{name}" TEMPLATE "{tpl[alias]}"')
+            connect(alias, name)
+    yield
+    with django_db_blocker.unblock():
+        for alias in tpl:
+            connections[alias].close()
 
 
 @pytest.fixture(scope="session")
-def demo_data(django_db_setup, django_db_blocker):
-    """The invented group, in the practice test database. Kept between runs on the same day."""
-    from django.core.management import call_command
-    from django.utils import timezone
-
-    from core.db import use_db
-    from core.models import Setting
-    from seed import demo
-
-    with django_db_blocker.unblock(), use_db("practice"):
-        stamp = f"{timezone.localdate()} {pathlib.Path(demo.__file__).stat().st_mtime}"
-        if not Setting.objects.filter(key="demo-stamp", value=stamp).exists():
-            call_command("flush", database="practice", interactive=False, verbosity=0)
-            call_command("seed_demo", practice=True, size=90, jobs=1, verbosity=0)
-            Setting.objects.create(key="demo-stamp", value=stamp)
+def demo_data(django_db_setup):
+    """The invented group, in the practice test database."""
 
 
 ROLES = ["employee", "manager", "recruiter", "hr_exec", "payroll", "hr_head", "management", "site_supervisor", "sysadmin", "candidate"]

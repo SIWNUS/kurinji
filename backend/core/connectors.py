@@ -466,6 +466,7 @@ class GoogleVision(Adapter):
     secret_label = "API key"
 
     def test(self, c):
+        self.config(c)
         r = net.request("POST", "https://vision.googleapis.com/v1/images:annotate", headers={"X-Goog-Api-Key": c.secret or ""}, json={"requests": []})
         if r.status_code in (401, 403) or "API_KEY_INVALID" in r.text:
             raise Problem("Google refused this key.")

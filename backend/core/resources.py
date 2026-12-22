@@ -52,7 +52,7 @@ class F:
         if value in (None, "", []):
             if self.required:
                 raise Problem(f"{self.meta()['label']} is required.", self.name)
-            return None if self.type != "text" else ""
+            return "" if self.type in ("text", "longtext", "choice", "secret") else None
         try:
             if self.type == "date":
                 return datetime.date.fromisoformat(str(value)[:10])
@@ -131,7 +131,7 @@ class Resource:
         m = self.model
         self.label = self.label or str(m._meta.verbose_name).capitalize()
         self.label_plural = self.label_plural or re.sub(r"(?<=[^aeiou])ys$", "ies", f"{self.label}s" if self.label != str(m._meta.verbose_name).capitalize() else str(m._meta.verbose_name_plural).capitalize())
-        names = [f.name for f in m._meta.get_fields() if getattr(f, "concrete", False) and not f.auto_created]
+        names = [f.name for f in m._meta.get_fields() if (getattr(f, "concrete", False) or f.many_to_many) and not f.auto_created]
         self.field_names = ["id"] + [n for n in names if n not in ("id", "created_by", "updated_at", *self.exclude)]
         self.fields = {n: m._meta.get_field(n) for n in self.field_names}
         self.m2m = [n for n, f in self.fields.items() if f.many_to_many]

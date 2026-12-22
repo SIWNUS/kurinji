@@ -430,7 +430,7 @@ def job_out(job, user):
     from django.core.cache import cache
 
     imp = imports.importer(job.kind, user)
-    d = {"id": job.pk, "kind": job.kind, "filename": job.filename, "status": job.status, "headers": job.headers, "mapping": job.mapping, "options": job.options, "rows": len(job.rows), "sample": job.rows[:5], "columns": [c.meta() for c in imp.columns()], "errors": job.errors[:500], "error_count": len(job.errors), "result": job.result, "at": job.created_at}
+    d = {"id": job.pk, "kind": job.kind, "filename": job.filename, "status": job.status, "headers": job.headers, "mapping": job.mapping, "options": job.options, "rows": len(job.rows), "sample": [r[:-1] for r in job.rows[:5]], "columns": [c.meta() for c in imp.columns()], "errors": job.errors[:500], "error_count": len(job.errors), "result": job.result, "at": job.created_at}
     if job.result.get("running"):
         d["done"] = cache.get(f"import:{job.pk}", 0)
     return d

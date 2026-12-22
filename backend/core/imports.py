@@ -458,18 +458,19 @@ def read(upload):
                 break
     else:
         raise Problem("Upload an .xlsx or .csv file.", "file")
-    rows = [r for r in rows if any(v not in (None, "") for v in r)]
+    rows = [(i, r) for i, r in enumerate(rows, 1) if any(v not in (None, "") for v in r)]
     if not rows:
         raise Problem("The file is empty.", "file")
     # Many sheets start with a title. The header is the first row that has the most filled cells.
-    top = max(range(min(10, len(rows))), key=lambda i: (sum(v not in (None, "") for v in rows[i]), -i))
-    heads = [text(v) if v not in (None, "") else f"Column {i + 1}" for i, v in enumerate(rows[top])]
+    top = max(range(min(10, len(rows))), key=lambda i: (sum(v not in (None, "") for v in rows[i][1]), -i))
+    heads = [text(v) if v not in (None, "") else f"Column {i + 1}" for i, v in enumerate(rows[top][1])]
     body = rows[top + 1:]
     if len(body) > MAX_ROWS:
         raise Problem(f"Import up to {MAX_ROWS:,} rows at a time.", "file")
     if not body:
         raise Problem("There are headings but no rows under them.", "file")
-    return heads, [[store(v) for v in (list(r) + [None] * len(heads))[:len(heads)]] for r in body]
+    # The last value of each row is its row number in the file, so an error points at the row Excel shows.
+    return heads, [[*(store(v) for v in (list(r) + [None] * len(heads))[:len(heads)]), n] for n, r in body]
 
 
 def store(v):
@@ -516,11 +517,12 @@ def process(job, user, commit=False, progress=None):
     try:
         with atomic(), audit_muted():
             finder = Finder(Access.of(user))
-            for n, raw in enumerate(job.rows, 1):
+            for i, raw in enumerate(job.rows, 1):
+                n = raw[-1]
                 try:
                     data = {}
-                    for name, i in mapping.items():
-                        v = raw[i]
+                    for name, col in mapping.items():
+                        v = raw[col]
                         if v is None or str(v).strip() in ("", "-", "NA", "N/A", "NULL", "null", "#N/A"):
                             if cols[name].required:
                                 raise RowError(f"{cols[name].label} is missing.", name)
@@ -547,8 +549,8 @@ def process(job, user, commit=False, progress=None):
                 except Exception as e:
                     result["failed"] += 1
                     errors.append({"row": n, "column": "", "error": explain(e), "value": ""})
-                if progress and n % 50 == 0:
-                    progress(n)
+                if progress and i % 50 == 0:
+                    progress(i)
             if not commit or errors and not job.options.get("skip_errors"):
                 raise Rollback
     except Rollback:

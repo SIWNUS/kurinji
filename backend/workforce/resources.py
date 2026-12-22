@@ -45,7 +45,7 @@ class AttendanceDays(Resource):
     creatable = editable = deletable = False
     list_fields = ("employee", "date", "status", "shift", "first_in", "last_out", "worked_minutes", "late_minutes", "overtime_minutes", "exception")
     filters, search, date_field = ("employee", "date", "status", "exception", "employee__site", "employee__department", "frozen"), ("employee__search",), "date"
-    grants = {"employee": "own:v", "manager": "team:vx", "hr_exec": "scope:vxp", "hr_head": "all:vxp", "payroll": "scope:vx", "site_supervisor": "site:vx"}
+    grants = {"employee": "own:v", "manager": "team:vx", "hr_exec": "scope:vxpi", "hr_head": "all:vxpi", "payroll": "scope:vx", "site_supervisor": "site:vx"}
     actions = [Action("recalculate", "Recalculate", recalc, "process", [F("start", "date", required=True), F("end", "date", required=True), F("company", "link", target="companies"), F("site", "link", target="sites")], collection=True)]
 
 

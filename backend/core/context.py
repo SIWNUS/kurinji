@@ -27,7 +27,7 @@ def acting(user=None, source="system", ip="", agent=""):
 
 @contextmanager
 def audit_muted():
-    """For bulk loads that write one summary entry instead of one entry per row."""
+    """For bulk loads: one summary entry instead of one per new row. Changes to existing records are still recorded one by one."""
     token = muted.set(True)
     try:
         yield

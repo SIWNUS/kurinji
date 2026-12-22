@@ -9,7 +9,7 @@ from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.access import Access, pseudo
+from core.access import EVERY, Access, pseudo
 from core.dates import DAY, add_months, tax_year
 from core.errors import Problem
 from core.views_auth import docs
@@ -461,7 +461,7 @@ def _company_only(access, perm, company):
     q = Q(pk__in=[])
     for scope, a in access.grants[(perm, "view")]:
         if scope == "all" or a["all"]:
-            return Q()
+            return EVERY
         q |= Q(**{f"{company}__in": a["companies"] if scope == "scope" else access._companies_of_sites(a["sites"])})
     return q
 

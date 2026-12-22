@@ -19,7 +19,7 @@ ignore = ["E701", "E702", "E731", "B008", "B904", "B905", "S101", "DJ001", "DJ00
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["test_*.py"]
-addopts = "-q --reuse-db"
+addopts = "-q"
 [tool.mypy]
 python_version = "3.13"
 ignore_missing_imports = true
