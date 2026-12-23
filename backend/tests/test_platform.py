@@ -570,3 +570,28 @@ def test_no_mail_leaves_while_invented_data_is_created(w, mailoutbox):
     assert not mailoutbox and Notification.objects.filter(user=u, title="Hidden").exists()
     notify([u], "Open")
     assert [m.subject for m in mailoutbox] == ["Open"]
+
+
+def test_mail_works_again_after_invented_data_was_made(monkeypatch, db, mailoutbox):
+    """The background worker makes practice data and then goes on with its normal work."""
+    from django.core.mail import send_mail
+    from django.core.management import call_command
+
+    from core.notify import inside_only
+    from seed import demo, system
+
+    seen = []
+
+    def fill(self):
+        send_mail("To an invented person", "", None, ["a@example.com"])
+        seen.append(inside_only.get())
+        raise RuntimeError("stop here")
+
+    monkeypatch.setattr(system, "run", lambda: None)
+    monkeypatch.setattr(demo.Demo, "run", fill)
+    with pytest.raises(RuntimeError, match="stop here"):
+        call_command("seed_demo", size=60, verbosity=0)
+    assert seen == [True] and not mailoutbox and inside_only.get() is False
+    send_mail("To a real person", "", None, ["b@example.com"])
+    assert [m.subject for m in mailoutbox] == ["To a real person"]
+

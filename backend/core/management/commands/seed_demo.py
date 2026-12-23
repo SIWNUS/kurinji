@@ -20,11 +20,15 @@ class Command(BaseCommand):
         from seed import demo, system
 
         quiet = o["verbosity"] == 0
-        inside_only.set(True)  # invented people must not get real mail
         password = o["password"] or os.environ.get("DEMO_PASSWORD") or secrets.token_hex(6)
-        with use_db("practice" if o["practice"] else "default"):
-            system.run()
-            d = demo.run(max(60, o["size"]), None if o["practice"] else password, o["practice"], (lambda x: None) if quiet else self.stdout.write, o["jobs"])
+        # Invented people must not get real mail. Switched back afterwards, because the background worker runs this too and goes on working.
+        before = inside_only.set(True)
+        try:
+            with use_db("practice" if o["practice"] else "default"):
+                system.run()
+                d = demo.run(max(60, o["size"]), None if o["practice"] else password, o["practice"], (lambda x: None) if quiet else self.stdout.write, o["jobs"])
+        finally:
+            inside_only.reset(before)
         if d and not o["practice"] and not quiet:
             self.stdout.write(f"\nPassword for every demo account: {password}")
             for key, u in d.users.items():

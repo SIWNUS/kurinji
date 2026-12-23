@@ -721,7 +721,7 @@ def run(size=300, password=None, practice=False, say=print, jobs=3):
     # Nothing leaves this process: background work runs here, and no email is sent.
     app.conf.task_always_eager, eager = True, app.conf.task_always_eager
     try:
-        with override_settings(EMAIL_BACKEND="django.core.mail.backends.dummy.EmailBackend"):
+        with override_settings(MAILERS={"default": {"BACKEND": "django.core.mail.backends.dummy.EmailBackend"}}):
             d.run()
     finally:
         app.conf.task_always_eager = eager
