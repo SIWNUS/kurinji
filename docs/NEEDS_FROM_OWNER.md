@@ -15,7 +15,7 @@ Everything here is built and tested against a stand-in. Nothing is shown as work
 | Naukri or other partner APIs | Uses the configurable REST adapter. | Connectors |
 | Accounting system access | Posting of salary journals. | Connectors |
 | Single sign-on details | Optional company sign-in. | `.env` |
-| Certified liveness check | The built-in face check is passive and has no certification. Its model file comes from an open-source project whose licence for the weights should be confirmed before commercial use. | Face adapter |
+| Certified liveness check | The built-in check (signs of a screen or paper, and a head turn on the shared phone) has no certification. If attendance fraud is a real risk, connect a service tested to ISO/IEC 30107-3. | `FACE_ADAPTER` in `workforce/faces.py` |
 | Legal review | Letter templates, privacy notice, retention periods, and the face consent text. | Templates and settings |
 
 ## Could not be checked here

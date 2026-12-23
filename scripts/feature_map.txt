@@ -526,7 +526,8 @@
 + Self-service | System administrator home | Users, settings and connections, no pay or grievances | /home/sysadmin | E:system administrator
 + Self-service | Candidate home | Own application, offer and documents only | /home/candidate | E:candidate reads
 + Shared phone | Shared site phone by face, or code and photo | Consent, encrypted templates, deletion, unsure matches to the supervisor | /kiosk,kiosk-devices,kiosk-reviews | F:
-+ Shared phone | Passive liveness check | Refuses a photo of a photo when it can tell | /kiosk | F:real_models_load | The built-in check is not certified. A certified service can be connected through the face adapter.
++ Shared phone | Signs of a screen or paper | Two models score each picture; cameras average twelve seconds | /kiosk | F:real_models_load | The built-in check is not certified. A certified service can be connected through the face adapter.
++ Shared phone | Head turn on request | Random side; a photograph turned by hand is recognised as flat; no turn goes to the supervisor | /kiosk,settings | F:head_turned
 + Gate cameras | Attendance by face from RTSP cameras | Recognised in several pictures, recorded once, unclear ones to the supervisor | /cameras,cameras | K:recorded_after_three
 + Gate cameras | Camera consent and strangers | Only workers who agreed are recognised; nothing is kept about others | /cameras,face-templates | K:strangers_leave
 + Gate cameras | One camera for both ways | First seen is in, last seen is out, no false breaks | /cameras,cameras | K:seen_opens

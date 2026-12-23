@@ -110,6 +110,7 @@ SETTINGS = [
     ("leave-year", {"start_month": 1}, "The month in which the leave year starts."),
     ("careers", {"title": "Work with us", "intro": "See our open positions and apply in a few minutes.", "retention_months": 12}, "Text on the public careers site."),
     ("face-consent", {"text": "I agree that the company stores a mathematical description of my face, in encrypted form, only to record my attendance on the shared phone at my site. I can refuse or withdraw at any time and use my worker code and a photo instead. The description is deleted when I withdraw or leave."}, "Shown before a face is enrolled."),
+    ("face-turn", {"on": True}, "The shared phone asks people to turn their head, so that nobody can hold up a photograph. It takes about three seconds."),
 ]
 
 RETENTION = [("Documents of people who left", "documents_of_leavers", 96, "Wage and tax records; check the period with your adviser."), ("Candidates who were not selected", "rejected_candidates", 12, "Consent given on the application form."), ("Attendance photos", "attendance_photos", 6, "Needed only while attendance can be disputed."),

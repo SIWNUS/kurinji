@@ -63,7 +63,14 @@ Before text is sent, ID numbers, bank details, phone numbers, email and postal a
 
 ## Faces
 
-The built-in matcher runs on your server; nothing goes to a third party. `FACE_ADAPTER` selects the adapter in `workforce/faces.py`. Its passive liveness check is not certified, and the licence of its model file should be confirmed before commercial use.
+The built-in matcher runs on your server; nothing goes to a third party. `FACE_ADAPTER` selects the adapter in `workforce/faces.py`.
+
+The liveness check has two parts, and neither is certified:
+
+- **Signs of a screen or paper.** Two small models by Minivision (Apache License 2.0, see `backend/models_onnx`) score each picture. A camera uses the average of the last twelve seconds, because one picture proves little.
+- **A head turn, on the shared phone.** The phone asks for a small turn to the left or right, chosen at random. The nose must move between the eyes, and the turned picture must not be explainable as the first one printed on something flat. The pictures of the turn are compared and never stored. The setting `face-turn` switches it off.
+
+A video of the right person turning the right way, played on a good screen, can still get through, and so can a mask. Cameras cannot ask for a turn, so they are the weaker of the two.
 
 Gate cameras use the same matcher. `manage.py watch_cameras` opens each RTSP stream over TCP, and `workforce/cameras.py` turns the pictures into punches. See the administrator guide for setting them up.
 

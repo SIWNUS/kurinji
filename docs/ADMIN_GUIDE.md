@@ -36,7 +36,7 @@ The person who prepares a run cannot approve it, so payroll needs two people. Af
 
 ## Shared site phones
 
-The supervisor opens **Shared phone** on the phone, chooses the site and starts it. The supervisor is then signed out, and the phone can only record punches. If a phone is lost, turn it off under **Shared phones**. Workers must consent before a face is stored; those who refuse use code and photo. Deleting a face takes effect at once.
+The supervisor opens **Shared phone** on the phone, chooses the site and starts it. The supervisor is then signed out, and the phone can only record punches. If a phone is lost, turn it off under **Shared phones**. The phone asks people to turn their head a little to one side, so that nobody can hold up a photograph. If the turn is not seen twice, the punch goes to **Uncertain matches**. Where queues matter more, switch it off under **Settings**, `face-turn`. Workers must consent before a face is stored; those who refuse use code and photo. Deleting a face takes effect at once.
 
 ## Gate cameras
 
@@ -51,6 +51,8 @@ Any network camera or recorder with an RTSP stream (H.264 or H.265) can record a
 **Where to put it:** at face height or slightly above, 1 to 3 metres from where people walk, with light on the face and not behind it. A face must be at least 80 pixels wide in a picture of 1280 pixels.
 
 **What happens:** a person is recorded after being recognised in three pictures within six seconds, and again only after the set number of minutes. Unclear matches go to **Uncertain matches** for the supervisor. Nothing is kept about people who are not recognised. If a camera has no picture for five minutes, the supervisor and HR are told. People who pass while it is down are not recorded, so keep the shared phone at the gate.
+
+A camera is easier to fool than the shared phone, because it cannot ask for a head turn. Look at the photos of the punches now and then.
 
 Put up a notice at the gate. Ask a lawyer to check the consent text and the notice before the first use.
 

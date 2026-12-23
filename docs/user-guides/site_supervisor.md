@@ -35,11 +35,12 @@ Turn this phone into the attendance phone of one site.
 
 1. Choose the site and start.
 2. Register each worker's face after they agree.
-3. Workers press In or Out. Without a connection, punches are kept and sent later.
+3. Workers press In or Out, then turn their head to the side the phone shows. Without a connection, punches are kept and sent later.
 
 **Good to know**
 
 - You are signed out of your own account, so that nobody can open it from this phone.
+- The head turn stops people from holding up a photograph. If it is not seen twice, the punch goes to Uncertain matches.
 
 ### Cameras
 

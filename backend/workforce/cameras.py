@@ -133,6 +133,7 @@ class Recogniser:
     def __init__(self, cam):
         self.cam, self.known, self.loaded = cam, [], 0.0
         self.sightings = defaultdict(list)  # (employee, reason) -> [(moment, score)]
+        self.lives = defaultdict(list)  # employee -> [(moment, liveness)]
         self.done = {}  # (employee, kind) -> time of the last record
 
     def load(self):
@@ -147,7 +148,9 @@ class Recogniser:
             self.load()
         out = []
         for box, vector, alive in faces.adapter().everyone(image, SMALLEST):
-            who, score, reason = faces.best_match(vector, alive, self.known)
+            who, score, reason = faces.best_match(vector, None, self.known)
+            if who and self.steady(who, at, alive) < faces.LIVE:
+                reason = faces.PHOTOGRAPH
             if who is None:
                 out.append((box, "Not known", ""))  # nothing about this person is kept
                 continue
@@ -159,6 +162,12 @@ class Recogniser:
                     self.punch(who, at, score, cut)
             out.append((box, f"{who.name}?" if reason else who.name, "unsure" if reason else "ok"))
         return out
+
+    def steady(self, who, at, alive):
+        """The average over the last seconds. A real person has a bad picture now and then, and a photograph has a good one."""
+        self.lives[who.pk] = [(t, v) for t, v in self.lives[who.pk] if (at - t).total_seconds() <= WITHIN * 2] + ([(at, alive)] if alive is not None else [])
+        recent = [v for _, v in self.lives[who.pk]]
+        return sum(recent) / len(recent) if recent else 1.0
 
     def seen_enough(self, who, reason, at, score):
         # Being unsure needs twice as many pictures: people are often unclear for a moment while they walk up.

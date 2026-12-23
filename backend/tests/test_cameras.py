@@ -56,6 +56,14 @@ def test_pictures_far_apart_do_not_add_up(w, gate):
     assert not Punch.objects.exists()
 
 
+def test_a_photograph_with_some_good_pictures_is_not_recorded(w, gate):
+    register(w.employee(), "anna")
+    mind, now = cameras.Recogniser(gate), timezone.now() - datetime.timedelta(hours=1)
+    for i in range(40):  # two good pictures for every bad one: no single picture decides
+        mind.look(b"face:anna:photo" if i % 3 == 0 else b"face:anna:live", now + S / 4 * i, lambda box: b"\xff\xd8\xffcut")
+    assert not Punch.objects.exists() and KioskReview.objects.get().reason == faces.PHOTOGRAPH
+
+
 def test_several_people_at_once_and_strangers_leave_no_trace(w, gate):
     a, b = w.employee(), w.employee()
     register(a, "anna")
@@ -88,7 +96,7 @@ def test_a_photograph_goes_to_the_supervisor_and_is_answered_when_the_person_is_
     assert Punch.objects.get().source == "camera"
     later = now + datetime.timedelta(minutes=20)
     film(mind, b"face:anna:photo", later, 7)
-    film(mind, b"face:anna:live", later + 8 * S, 3)
+    film(mind, b"face:anna:live", later + 20 * S, 3)
     assert Punch.objects.count() == 2 and not KioskReview.objects.filter(status="open").exists()
 
 

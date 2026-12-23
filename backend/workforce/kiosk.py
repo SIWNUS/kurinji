@@ -31,6 +31,18 @@ def consent_text(site=None):
     return f"{text} {CAMERAS}".strip() if has_cameras(site) else text
 
 
+def asks_turn():
+    """Whether the phone asks for a head turn. HR can switch it off for a gate where queues matter more."""
+    s = Setting.objects.filter(key="face-turn").first()
+    return s.value.get("on") is not False if s else True
+
+
+def pictures(item):
+    """The pictures taken while the head turns. They are compared and never stored."""
+    frames = item.get("frames")
+    return [faces.decode(x) for x in frames[:8] if isinstance(x, str)] if isinstance(frames, list) else []
+
+
 def has_cameras(site):
     return bool(site) and Camera.objects.filter(site=site, active=True).exists()
 
@@ -81,7 +93,7 @@ def shape(data):
     return "jpg" if data[:3] == b"\xff\xd8\xff" else "png" if data[:4] == b"\x89PNG" else "webp"
 
 
-def enrol(d, code, images, agreed, witness):
+def enrol(d, code, images, agreed, witness, turn=None):
     """Registers a face only after the worker has agreed. The supervisor on this phone is the witness."""
     if not agreed:
         raise Problem("The worker must agree before a face is registered. They can use a code and photo instead.", "consent")
@@ -99,6 +111,10 @@ def enrol(d, code, images, agreed, witness):
         raise Problem(str(x), "images")
     if any(v is not None and v < faces.LIVE for v in lives):
         raise Problem("This looks like a photograph. The worker must be present.", "images")
+    if asks_turn():
+        why = faces.turn_problem(faces.decode(images[0]), pictures(turn or {}), (turn or {}).get("turn"))
+        if why:
+            raise Problem("This looks like a photograph. The worker must be present." if why == faces.PHOTOGRAPH else f"{why}. Turn the head a little when the phone asks.", "frames")
     if any(a.compare(vectors[0], v) < faces.UNSURE for v in vectors[1:]):
         raise Problem("The pictures do not show the same person. Take them again.", "images")
     import json
@@ -155,6 +171,10 @@ def punch(d, item):
         guess = t.employee if t else None
         if code:
             reason = f"No worker here has the code {code}"
+    if t and not reason and asks_turn():
+        reason = faces.turn_problem(data, pictures(item), item.get("turn"))
+        if reason and item.get("can_retry") is True:
+            return {"id": item["id"], "result": "again", "reason": reason}
     with atomic():
         if t and not reason:
             p, _ = accept(t.employee, at, direction, cid, d.site, user, round(score, 4), data)

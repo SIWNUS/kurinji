@@ -267,17 +267,17 @@ class KioskState(Kiosk):
     @docs("kiosk_state", "The site, today's numbers and the consent text", tag="Shared phone")
     def get(self, request):
         d = self.device(request)
-        return Response({"site": str(d.site), "name": d.name, "supervisor": d.activated_by.full_name, "consent": kiosk.consent_text(d.site), **kiosk.summary(d.site)})
+        return Response({"site": str(d.site), "name": d.name, "supervisor": d.activated_by.full_name, "consent": kiosk.consent_text(d.site), "turn": kiosk.asks_turn(), **kiosk.summary(d.site)})
 
 
 class KioskEnrol(Kiosk):
-    @docs("kiosk_enrol", "Register a worker's face after they agree", {"code": s.CharField(), "images": s.ListField(child=s.CharField()), "consent": s.BooleanField()}, tag="Shared phone")
+    @docs("kiosk_enrol", "Register a worker's face after they agree", {"code": s.CharField(), "images": s.ListField(child=s.CharField()), "consent": s.BooleanField(), "turn": s.CharField(required=False), "frames": s.ListField(child=s.CharField(), required=False)}, tag="Shared phone")
     def post(self, request):
         d = self.device(request)
         images = request.data.get("images")
         if not isinstance(images, list):
             raise Problem("Take at least two pictures.", "images")
-        e = kiosk.enrol(d, str(request.data.get("code") or ""), images, request.data.get("consent") is True, d.activated_by)
+        e = kiosk.enrol(d, str(request.data.get("code") or ""), images, request.data.get("consent") is True, d.activated_by, {"turn": request.data.get("turn"), "frames": request.data.get("frames")})
         return Response({"detail": f"{e.name} is registered.", "name": e.name}, status=201)
 
 

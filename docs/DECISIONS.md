@@ -67,3 +67,5 @@ One line each: what was unclear, and what was chosen.
 - One camera for both ways marks a person as "seen". That opens or closes the day and is never a break.
 - Camera addresses may be on the internal network, but not on the server itself or on link-local addresses. Changing the address to another machine clears the saved password.
 - The design follows the Nilgiri hills and the paper attendance register: hill green, kurinji blue, marigold.
+- The shared phone asks for a head turn to a random side. Without a turn it asks once more, then the supervisor decides. The phone picks the side itself, so that it also works without a connection.
+- A camera judges liveness by the average of twelve seconds, so a photograph with a few good pictures is not recorded.
