@@ -1,7 +1,7 @@
-import { type ButtonHTMLAttributes, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { type ButtonHTMLAttributes, type CSSProperties, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import type { ApiError } from "./api";
-import { initials } from "./format";
+import { day, initials } from "./format";
 import { Icon } from "./icons";
 import { dismiss, toasts } from "./toast";
 
@@ -15,9 +15,14 @@ export const IconButton = ({ icon, label, count, ...rest }: { icon: string; labe
 export const LinkButton = ({ to, kind = "", icon, size = "", children, ...rest }: { to: string; kind?: "main" | "plain" | ""; icon?: string; size?: string; children: ReactNode }) =>
   <Link to={to} {...rest} className={`btn ${kind === "main" ? "main-btn" : kind} ${size}`}>{icon && <Icon name={icon} size={18} />}{children}</Link>;
 
-export function Head({ title, about, children, back }: { title: ReactNode; about?: ReactNode; children?: ReactNode; back?: [string, string] }) {
+/** Today's page of a tear-off calendar. Sundays and holidays are red, as on the wall. */
+function Leaf({ date, red }: { date: string; red?: boolean }) {
+  const off = red || new Date(`${date}T00:00:00Z`).getUTCDay() === 0;
+  return <time className={`leaf ${off ? "red" : ""}`} dateTime={date} aria-label={day(date, { weekday: "long", day: "numeric", month: "long" })}><span aria-hidden="true"><i>{day(date, { month: "long" })}</i><b>{day(date, { day: "numeric" })}</b>{day(date, { weekday: "long" })}</span></time>;
+}
+export function Head({ title, about, children, back, date, red }: { title: ReactNode; about?: ReactNode; children?: ReactNode; back?: [string, string]; date?: string; red?: boolean }) {
   useEffect(() => { if (typeof title === "string") document.title = `${title} – Kurinji`; }, [title]);
-  return <header className="head"><div className="grow">{back && <Link className="crumb" to={back[0]}>‹ {back[1]}</Link>}<h1>{title}</h1>{about && <p>{about}</p>}</div>{children && <div className="row">{children}</div>}</header>;
+  return <header className="head">{date && <Leaf date={date} red={red} />}<div className="grow">{back && <Link className="crumb" to={back[0]}>‹ {back[1]}</Link>}<h1>{title}</h1>{about && <p>{about}</p>}</div>{children && <div className="row">{children}</div>}</header>;
 }
 export const Card = ({ title, more, children, className = "" }: { title?: ReactNode; more?: ReactNode; children: ReactNode; className?: string }) =>
   <section className={`card stack ${className}`}>{(title || more) && <div className="row between"><h2>{title}</h2>{more}</div>}{children}</section>;
@@ -64,7 +69,10 @@ export function Menu({ button, children, label }: { button: (p: { onClick: () =>
   }, [open]);
   return <div className="rel" ref={ref}>{button({ onClick: () => set(!open), "aria-expanded": open })}{open && <div className="pop" role="group" aria-label={label} onClick={() => set(false)}>{children}</div>}</div>;
 }
-export const Avatar = ({ name, photo, big }: { name: string; photo?: number | null; big?: boolean }) => <span className={`avatar ${big ? "big" : ""}`} aria-hidden="true">{photo ? <img src={`/api/files/${photo}/`} alt="" loading="lazy" /> : initials(name)}</span>;
+/* Each person keeps one colour everywhere, so a list is easier to scan. All of them carry white text. */
+const FACES = ["#3f58b5", "#1f7354", "#96580a", "#9c3a68", "#5f6a17", "#2b6a86", "#7a4a9a", "#8f4030"];
+const face = (name: string) => FACES[[...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % FACES.length];
+export const Avatar = ({ name, photo, big }: { name: string; photo?: number | null; big?: boolean }) => <span className={`avatar ${big ? "big" : ""}`} style={{ "--face": face(name) } as CSSProperties} aria-hidden="true">{photo ? <img src={`/api/files/${photo}/`} alt="" loading="lazy" /> : initials(name)}</span>;
 export const Stat = ({ value, label, to, tone = "", hint }: { value: ReactNode; label: string; to?: string | null; tone?: string; hint?: string }) => to ? <Link className={`stat ${tone}`} to={to} title={hint}><b>{value}</b><span>{label}</span></Link> : <div className={`stat ${tone}`} title={hint}><b>{value}</b><span>{label}</span></div>;
 export const Meter = ({ value, label }: { value: number; label: string }) => <div className="meter" role="progressbar" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${Math.min(100, Math.max(0, value))}%` }} /></div>;
 export const Facts = ({ items }: { items: [string, ReactNode, boolean?][] }) => <dl className="facts">{items.map(([l, v, full]) => <div key={l} className={full ? "full" : ""}><dt>{l}</dt><dd>{v === null || v === undefined || v === "" ? "–" : v}</dd></div>)}</dl>;

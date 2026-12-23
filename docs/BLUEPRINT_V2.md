@@ -62,6 +62,10 @@ Optional: everything else works without it. It answers from policies with the so
 
 The supervisor signs a phone in to one site. Workers punch by face, or by code and photo. Consent comes first, templates are encrypted and can be deleted, doubtful matches go to the supervisor, and it works without a connection.
 
+### Gate cameras
+
+RTSP cameras record attendance by face. Only workers of that site who agreed to cameras are recognised. Three clear pictures are needed, unclear ones go to the supervisor, and pictures of unknown people are not kept. Camera passwords are encrypted. A lost camera is reported.
+
 ## A9. Guidance
 
 A tour and checklist per role, help with “Show me” on every screen, searchable articles, practice mode in a separate database, and help texts HR can edit.

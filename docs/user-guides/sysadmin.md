@@ -14,6 +14,7 @@ The same help is on every screen under the question mark, where “Show me” po
 - Create accounts
 - Add companies and sites
 - Connect other systems
+- Connect the gate cameras, if you use them
 - Add an AI key, if you want AI features
 
 ## System
@@ -157,6 +158,21 @@ Your own AI keys, the model for each feature, and limits.
 ### Shared phones
 
 Lists shared phones you have access to. Press a row to open it.
+
+### Cameras
+
+Attendance from the cameras at the gate, by face.
+
+1. Add the camera with the RTSP address from its manual, then press “Test the camera”.
+2. Register workers on the shared phone after the camera is added. They agree to cameras at the same time.
+3. Watch the live picture once at a busy hour and see that names appear.
+
+**Good to know**
+
+- Mount it at face height, 1 to 3 metres from where people walk, with light on the face and not behind it.
+- Only workers who agreed to cameras are recognised. Pictures of anybody else are not kept.
+- Put up a notice at the gate that says cameras record attendance.
+- Keep the shared phone ready for when a camera has no picture.
 
 ### Tasks
 

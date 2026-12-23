@@ -25,7 +25,7 @@ A modular monolith: one deployable, one Django app per domain, one shared platfo
 | `org` | Groups, companies, sites, departments, grades, holidays, positions, manpower plan |
 | `people` | Employees, movements, contracts, assets, family, documents |
 | `talent` | Requisition to joining, careers site |
-| `workforce` | Shifts, roster, punches, attendance, leave, shared phone, faces |
+| `workforce` | Shifts, roster, punches, attendance, leave, shared phone, faces, gate cameras |
 | `payroll` | Pay structure, runs, statutory rules, loans, claims, benefits |
 | `contractors`, `performance`, `relations`, `engagement`, `separation`, `policies`, `analytics` | As named. `performance` also holds learning, skills and succession |
 | `ai` | Keys, providers, search over documents, assistant, summaries, reading scans, checks |

@@ -52,7 +52,8 @@ export async function download(path: string, body?: unknown) {
 export function useGet<T = any>(path: string | null, options: { keep?: boolean; every?: number } = {}) {
   return useQuery<T, ApiError>({
     queryKey: [path], enabled: path !== null, queryFn: () => api<T>(path!), refetchInterval: options.every,
-    placeholderData: options.keep ? (old: any) => old : undefined,
+    // While filters or pages change, the last answer stays. An answer to a different question never does.
+    placeholderData: options.keep ? (old: any, was: any) => String(was?.queryKey.at(-1)).split("?")[0] === path?.split("?")[0] ? old : undefined : undefined,
   });
 }
 

@@ -1548,9 +1548,11 @@ erDiagram
   PayrollRun |o--o{ LeaveEncashment : paid_in
   Site ||--o{ KioskDevice : site
   User |o--o{ KioskDevice : activated_by
+  Site ||--o{ Camera : site
   Employee ||--o| FaceTemplate : employee
   User |o--o{ FaceTemplate : consent_witness
-  KioskDevice ||--o{ KioskReview : device
+  KioskDevice |o--o{ KioskReview : device
+  Camera |o--o{ KioskReview : camera
   Site ||--o{ KioskReview : site
   Document |o--o{ KioskReview : photo
   Employee |o--o{ KioskReview : suggestion
@@ -1662,8 +1664,8 @@ Table `workforce_punch`, address `/api/r/punches/`. Raw punches are never edited
 |---|---|---|---|
 | `employee` | link to Employee | yes |  |
 | `at` | datetime | yes |  |
-| `direction` | char (10) |  | One of: in, out, break_out, break_in, auto |
-| `source` | char (20) | yes | One of: web, mobile, kiosk, biometric, import, regularisation |
+| `direction` | char (10) |  | One of: in, out, break_out, break_in, auto, seen |
+| `source` | char (20) | yes | One of: web, mobile, kiosk, camera, biometric, import, regularisation |
 | `site` | link to Site |  |  |
 | `client_id` | char (80) |  | Set by the device, so a repeated sync is ignored. |
 | `latitude` | decimal (9,6) |  |  |
@@ -1859,6 +1861,26 @@ Table `workforce_kioskdevice`, address `/api/r/kiosk-devices/`.
 | `last_seen` | datetime |  |  |
 | `active` | boolean |  |  |
 
+### Camera
+
+Table `workforce_camera`, address `/api/r/cameras/`. A network camera at a gate. The program behind `manage.py watch_cameras` reads its RTSP stream.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `name` | char (100) | yes |  |
+| `site` | link to Site | yes |  |
+| `address` | char (300) | yes | For example rtsp://192.168.1.20:554/stream1. The camera's manual gives the last part. |
+| `username` | char (100) |  |  |
+| `password` | encrypted text |  |  |
+| `direction` | char (10) |  | With one camera for both ways, the first time a person is seen counts as in and the last as out. One of: in, out, seen |
+| `gap_minutes` | positivesmallinteger |  | The same person is recorded again only after this many minutes. |
+| `active` | boolean |  |  |
+| `status` | char (10) |  | One of: waiting, online, offline |
+| `last_seen` | datetime |  |  |
+| `last_error` | char (200) |  |  |
+| `lost_at` | datetime |  |  |
+| `told_at` | datetime |  |  |
+
 ### FaceTemplate
 
 Table `workforce_facetemplate`, address `/api/r/face-templates/`. 
@@ -1870,6 +1892,7 @@ Table `workforce_facetemplate`, address `/api/r/face-templates/`.
 | `data` | encrypted text | yes |  |
 | `consent_at` | datetime | yes |  |
 | `consent_text` | text | yes |  |
+| `cameras` | boolean |  | The worker also agreed to be recognised by the cameras at the gate. |
 | `consent_witness` | link to User |  |  |
 
 ### KioskReview
@@ -1878,7 +1901,8 @@ Table `workforce_kioskreview`, address `/api/r/kiosk-reviews/`. An uncertain mat
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `device` | link to KioskDevice | yes |  |
+| `device` | link to KioskDevice |  |  |
+| `camera` | link to Camera |  |  |
 | `site` | link to Site | yes |  |
 | `at` | datetime | yes |  |
 | `client_id` | char (80) | yes |  |

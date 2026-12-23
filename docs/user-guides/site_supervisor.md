@@ -41,9 +41,24 @@ Turn this phone into the attendance phone of one site.
 
 - You are signed out of your own account, so that nobody can open it from this phone.
 
+### Cameras
+
+Attendance from the cameras at the gate, by face.
+
+1. Add the camera with the RTSP address from its manual, then press “Test the camera”.
+2. Register workers on the shared phone after the camera is added. They agree to cameras at the same time.
+3. Watch the live picture once at a busy hour and see that names appear.
+
+**Good to know**
+
+- Mount it at face height, 1 to 3 metres from where people walk, with light on the face and not behind it.
+- Only workers who agreed to cameras are recognised. Pictures of anybody else are not kept.
+- Put up a notice at the gate that says cameras record attendance.
+- Keep the shared phone ready for when a camera has no picture.
+
 ### Uncertain matches
 
-Punches where the phone was not sure who it was.
+Punches where the phone or a camera was not sure who it was.
 
 1. Compare the photo with the suggested person.
 2. Record the attendance, or say it is not a worker.

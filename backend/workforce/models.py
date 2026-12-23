@@ -289,7 +289,8 @@ class LeaveRequest(Requestable):
     late = models.BooleanField(default=False, editable=False)
 
     def __str__(self):
-        return f"{self.leave_type.name} for {self.employee}, {self.start:%d %b} to {self.end:%d %b %Y}"
+        when = f"{self.end:%d %b %Y}" if self.start == self.end else f"{self.start:%d %b} to {self.end:%d %b %Y}"
+        return f"{self.leave_type.name} for {self.employee}, {when}"
 
 
 class LeaveEncashment(Requestable):

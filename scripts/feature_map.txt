@@ -527,6 +527,12 @@
 + Self-service | Candidate home | Own application, offer and documents only | /home/candidate | E:candidate reads
 + Shared phone | Shared site phone by face, or code and photo | Consent, encrypted templates, deletion, unsure matches to the supervisor | /kiosk,kiosk-devices,kiosk-reviews | F:
 + Shared phone | Passive liveness check | Refuses a photo of a photo when it can tell | /kiosk | F:real_models_load | The built-in check is not certified. A certified service can be connected through the face adapter.
++ Gate cameras | Attendance by face from RTSP cameras | Recognised in several pictures, recorded once, unclear ones to the supervisor | /cameras,cameras | K:recorded_after_three
++ Gate cameras | Camera consent and strangers | Only workers who agreed are recognised; nothing is kept about others | /cameras,face-templates | K:strangers_leave
++ Gate cameras | One camera for both ways | First seen is in, last seen is out, no false breaks | /cameras,cameras | K:seen_opens
++ Gate cameras | Protected camera passwords | Encrypted, never shown, not sent to another machine | /cameras,cameras | K:passwords_stay
++ Gate cameras | Live picture | For the site's supervisor and HR; each viewing is in the audit log | /cameras,cameras | K:who_may_watch
++ Gate cameras | Lost camera alert | The supervisor and HR are told once, and again when it is back | /cameras,cameras | K:told_once
 + Shared phone | Offline punches | Kept on the phone, sent later, duplicates ignored | /kiosk | O:shared_phone
 + Pay rules | Approver absent, gone, or the requester | Delegation, replacement approver, and nobody approves their own request | /workflows,delegations | C:7_
 + Pay rules | Attendance corrected after the run is locked | Paid as an arrear in the next run | adjustments,payslips | C:6_

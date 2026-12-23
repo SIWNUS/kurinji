@@ -22,4 +22,5 @@ Everything here is built and tested against a stand-in. Nothing is shown as work
 
 - **Indeed:** its documentation site answers automated readers with a security check, so these details need a person: the token address and scope, the salary and expiry field names, and some XML feed element names.
 - **Statutory sources:** see `STATUTORY_VALUES.md`, column Note.
+- **Gate cameras:** tested with a real RTSP stream that played a film made from sample photos, not with a camera at a gate. Try one gate for two weeks beside the present method before relying on it. Measure how many people it misses, and check that it works equally well for everyone.
 - **Real devices:** the shared phone was tested with a simulated camera and test photos, not on a phone at a site.

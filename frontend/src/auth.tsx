@@ -2,12 +2,12 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Link, Route, Routes, useLocation, useSearchParams } from "react-router";
 import { api, type Row, useRun } from "./api";
 import { Button, Toasts } from "./ui";
+import { Hills } from "./hills";
 import { Mark } from "./icons";
 
-const Hills = () => <svg className="hills" viewBox="0 0 800 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 170C120 80 210 60 330 130S560 40 800 150V300H0Z" fill="#6f5fbb" opacity=".55" /><path d="M0 220C160 130 280 190 420 180S650 110 800 210V300H0Z" fill="#473a8c" /><path d="M0 262C180 190 320 250 480 232S700 200 800 250V300H0Z" fill="#241c52" /></svg>;
 function Gate({ title, children }: { title: string; children: ReactNode }) {
   useEffect(() => { document.title = `${title} – Kurinji`; }, [title]);
-  return <div className="gate"><div className="art"><div className="row" style={{ position: "relative", fontWeight: 600, fontSize: "1.2rem" }}><Mark size={38} />Kurinji</div><h1>People, time and pay for every site</h1><span style={{ position: "relative" }} /><Hills /></div><main>{children}</main><Toasts /></div>;
+  return <div className="gate"><div className="art"><Hills /><div className="row" style={{ position: "relative", font: "600 1.5rem/1 var(--head)" }}><Mark size={38} />Kurinji</div><h1 style={{ marginTop: "clamp(4px, 5vh, 48px)" }}>People, time and pay for every site</h1><span className="not-phone" style={{ flex: 1 }} /></div><main>{children}</main><Toasts /></div>;
 }
 const Text = ({ label, name, type = "text", auto, hint, ...r }: { label: string; name: string; type?: string; auto?: string; hint?: string; inputMode?: "numeric"; autoFocus?: boolean }) => <div className="field"><label htmlFor={name}>{label}</label><input className="in" id={name} name={name} type={type} autoComplete={auto} required {...r} />{hint && <small>{hint}</small>}</div>;
 const values = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };

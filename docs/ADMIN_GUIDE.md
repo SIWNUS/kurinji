@@ -38,6 +38,22 @@ The person who prepares a run cannot approve it, so payroll needs two people. Af
 
 The supervisor opens **Shared phone** on the phone, chooses the site and starts it. The supervisor is then signed out, and the phone can only record punches. If a phone is lost, turn it off under **Shared phones**. Workers must consent before a face is stored; those who refuse use code and photo. Deleting a face takes effect at once.
 
+## Gate cameras
+
+Any network camera or recorder with an RTSP stream (H.264 or H.265) can record attendance by face.
+
+1. Open **Cameras** and press **Add a camera**. Choose the site and type the RTSP address from the camera's manual, for example `rtsp://name:password@192.168.1.20:554/stream1`. The password is moved to an encrypted place and never shown again.
+2. Choose the direction. Two cameras, one for people coming in and one for people going out, give the best record. With one camera for both ways, the first time a person is seen counts as in and the last as out; passing it in between is never a break.
+3. Press **Test the camera**. It reports the picture size and how large the faces are.
+4. Register workers on the shared phone **after** the camera is added. The consent text then includes cameras. Anyone registered earlier must agree again before a camera recognises them.
+5. Watch the live picture at a busy hour. Each viewing is written to the audit log.
+
+**Where to put it:** at face height or slightly above, 1 to 3 metres from where people walk, with light on the face and not behind it. A face must be at least 80 pixels wide in a picture of 1280 pixels.
+
+**What happens:** a person is recorded after being recognised in three pictures within six seconds, and again only after the set number of minutes. Unclear matches go to **Uncertain matches** for the supervisor. Nothing is kept about people who are not recognised. If a camera has no picture for five minutes, the supervisor and HR are told. People who pass while it is down are not recorded, so keep the shared phone at the gate.
+
+Put up a notice at the gate. Ask a lawyer to check the consent text and the notice before the first use.
+
 ## Privacy
 
 - **Data requests**: export, correct or erase one person's data. What the law says must be kept stays until its period ends.

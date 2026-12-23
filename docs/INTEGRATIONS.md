@@ -65,6 +65,8 @@ Before text is sent, ID numbers, bank details, phone numbers, email and postal a
 
 The built-in matcher runs on your server; nothing goes to a third party. `FACE_ADAPTER` selects the adapter in `workforce/faces.py`. Its passive liveness check is not certified, and the licence of its model file should be confirmed before commercial use.
 
+Gate cameras use the same matcher. `manage.py watch_cameras` opens each RTSP stream over TCP, and `workforce/cameras.py` turns the pictures into punches. See the administrator guide for setting them up.
+
 ## API
 
 `/api/docs/` when signed in. Requests use the sign-in cookie and, for changes, the `X-CSRFToken` header. For machine-to-machine data use webhooks.

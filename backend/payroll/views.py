@@ -206,7 +206,7 @@ class PayslipPdf(APIView):
         def rows(kind):
             return "".join(f"<tr><td>{escape(x['name'])}</td><td class='n'>{x['amount']:,.2f}</td></tr>" for x in d["lines"] if x["kind"] == kind and x["amount"])
 
-        html = f"""<style>body{{font:10pt 'DejaVu Sans',sans-serif;color:#1d1b2e}}h1{{font-size:15pt;margin:0;color:#4b3f8f}}table{{width:100%;border-collapse:collapse}}td,th{{padding:4px 6px;text-align:left;border-bottom:1px solid #ddd}}.n{{text-align:right}}.two>div{{display:inline-block;width:48%;vertical-align:top;margin-right:1.5%}}.net{{background:#efecfa;padding:10px;margin-top:14px;font-size:13pt}}small{{color:#555}}</style>
+        html = f"""<style>body{{font:10pt 'DejaVu Sans',sans-serif;color:#1d1b2e}}h1{{font-size:15pt;margin:0;color:#17382d}}table{{width:100%;border-collapse:collapse}}td,th{{padding:4px 6px;text-align:left;border-bottom:1px solid #ddd}}.n{{text-align:right}}.two>div{{display:inline-block;width:48%;vertical-align:top;margin-right:1.5%}}.net{{background:#efecfa;padding:10px;margin-top:14px;font-size:13pt}}small{{color:#555}}</style>
         <h1>{escape(d['company'])}</h1><p>Payslip for {d['start']:%d %b %Y} to {d['end']:%d %b %Y}{'' if d['status'] in ('locked', 'paid') else ' — DRAFT, NOT FINAL'}</p>
         <table><tr><td>Name<br><b>{escape(d['employee']['name'])}</b></td><td>Code<br><b>{escape(d['employee']['code'])}</b></td><td>Designation<br><b>{escape(d['employee']['designation'])}</b></td><td>Site<br><b>{escape(d['site'])}</b></td></tr>
         <tr><td>PAN<br>{mask(p.employee.pan or '')}</td><td>UAN<br>{mask(p.employee.uan or '')}</td><td>Bank account<br>{mask(account.account_number) if account else ''}</td><td>Days paid<br>{d['payable_days'].normalize():f} of {d['period_days']}</td></tr></table><br>
@@ -248,7 +248,7 @@ class TaxCertificate(APIView):
         c = process.tax_certificate(e, tax_year_of(request))
         rows = "".join("<tr>" + "".join(f"<td>{v if isinstance(v, str) else f'{v:,.2f}'}</td>" for v in m) + "</tr>" for m in c["months"])
         steps = "".join(f"<tr><td>{escape(a)}</td><td>{Decimal(b):,.2f}</td></tr>" for a, b in [*c["last"].get("notes", []), *c["last"].get("steps", [])])
-        html = f"""<style>body{{font:10pt 'DejaVu Sans',sans-serif}}h1{{font-size:14pt;color:#4b3f8f}}table{{width:100%;border-collapse:collapse;margin:8px 0}}td,th{{border:1px solid #ccc;padding:4px 6px;text-align:left}}</style>
+        html = f"""<style>body{{font:10pt 'DejaVu Sans',sans-serif}}h1{{font-size:14pt;color:#17382d}}table{{width:100%;border-collapse:collapse;margin:8px 0}}td,th{{border:1px solid #ccc;padding:4px 6px;text-align:left}}</style>
         <h1>Salary and tax statement, tax year {c['year']}</h1><p>{escape(e.company.legal_name or e.company.name)} · TAN {escape(e.company.tan or 'not entered')}<br>{escape(e.name)} ({escape(e.code)}) · PAN {mask(e.pan or '')}</p>
         <table><tr><th>Month</th><th>Gross</th><th>Taxable</th><th>PF</th><th>Professional tax</th><th>Tax deducted</th></tr>{rows}<tr><th>Total</th><th>{c['gross']:,.2f}</th><th>{c['taxable']:,.2f}</th><th></th><th></th><th>{c['tds']:,.2f}</th></tr></table>
         <h1>How the tax was worked out</h1><table>{steps}</table><p>This is the employer's working statement for {escape(c['form'])}. The signed {escape(c['form'])} itself is issued from the income tax department's portal.</p>"""

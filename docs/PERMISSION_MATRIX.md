@@ -50,6 +50,7 @@ These are the starting permissions. An administrator changes them under Permissi
 | Attendance periods | – | – | – | vcp assigned | vcp assigned | vcp all | – | – | – | – |
 | Face registrations | vp own | – | – | vp assigned | – | vp all | – | vp site | – | – |
 | Shared phones | – | – | – | vu assigned | – | vud all | – | vu site | vud all | – |
+| Cameras | – | – | – | vp assigned | – | vcudp all | – | vp site | vcudp all | – |
 | Uncertain matches | – | – | – | vp assigned | – | vp all | – | vp site | – | – |
 
 ## benefits

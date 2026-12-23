@@ -59,12 +59,14 @@ def presence(people, day):
     from workforce.models import AttendanceDay, LeaveRequest
 
     rows = {r.employee_id: r for r in AttendanceDay.objects.filter(employee__in=people, date=day).select_related("shift")}
+    before = [day - DAY * n for n in range(6, 0, -1)]
+    marks = {(r.employee_id, r.date): "punch" if r.exception in ("missing_in", "missing_out") else r.status for r in AttendanceDay.objects.filter(employee__in=people, date__range=(before[0], before[-1])).only("employee_id", "date", "status", "exception")}
     away = {q.employee_id: q.leave_type.name for q in LeaveRequest.objects.filter(employee__in=people, status="approved", start__lte=day, end__gte=day).select_related("leave_type")}
     out = []
     for e in people:
         r = rows.get(e.pk)
         state = "in" if r and r.first_in and r.status not in ("leave",) else "leave" if e.pk in away else "off" if r and r.status in ("week_off", "holiday") else "out" if r and r.status in ("on_duty", "wfh") else "missing"
-        out.append({"id": e.pk, "name": e.name, "code": e.code, "designation": str(e.designation or ""), "photo": e.photo_id, "state": state, "first_in": r.first_in if r else None, "late": r.late_minutes if r else 0, "note": away.get(e.pk) or (r.get_status_display() if r and state in ("off", "out") else "")})
+        out.append({"id": e.pk, "name": e.name, "code": e.code, "designation": str(e.designation or ""), "photo": e.photo_id, "state": state, "first_in": r.first_in if r else None, "late": r.late_minutes if r else 0, "week": [marks.get((e.pk, d), "") for d in before], "note": away.get(e.pk) or (r.get_status_display() if r and state in ("off", "out") else "")})
     order = {"missing": 0, "in": 1, "out": 2, "leave": 3, "off": 4}
     return sorted(out, key=lambda x: (order[x["state"]], x["name"]))
 
@@ -204,7 +206,7 @@ def management(request, access):
 
 def site_supervisor(request, access):
     from org.models import Site
-    from workforce.models import FaceTemplate, KioskDevice, KioskReview, RosterEntry, Shift
+    from workforce.models import Camera, FaceTemplate, KioskDevice, KioskReview, RosterEntry, Shift
 
     t = timezone.localdate()
     sites = access.filter(REGISTRY["sites"]).filter(pk__in=[s for a in access.assignments if a["key"] == "site_supervisor" for s in a["sites"]])
@@ -217,7 +219,7 @@ def site_supervisor(request, access):
     phones = KioskDevice.objects.filter(site=site, active=True)
     return {"site": {"id": site.pk, "name": site.name}, "sites": [{"id": s.pk, "name": s.name} for s in Site.objects.filter(pk__in=sites)], "date": t, "workers": len(people), "states": {k: sum(1 for w in who if w["state"] == k) for k in ("in", "missing", "leave", "off", "out")}, "people": who[:300],
             "shifts": [{"name": s.name, "count": s.n} for s in Shift.objects.annotate(n=Count("rosterentry", filter=Q(rosterentry__in=roster))).filter(n__gt=0)], "reviews": KioskReview.objects.filter(site=site, status="open").count(), "phones": [{"id": d.pk, "name": d.name, "last_seen": d.last_seen} for d in phones],
-            "registered": FaceTemplate.objects.filter(employee__in=people).count(), "approvals": approvals(request.user, 5), "tasks": tasks(request.user, 5)}
+            "cameras": list(Camera.objects.filter(site=site, active=True).values("id", "name", "status")), "registered": FaceTemplate.objects.filter(employee__in=people).count(), "approvals": approvals(request.user, 5), "tasks": tasks(request.user, 5)}
 
 
 def sysadmin(request, access):

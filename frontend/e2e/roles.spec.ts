@@ -121,6 +121,23 @@ test("site supervisor sets up the shared phone and changes the roster", async ({
   expect((await read(p, "me/")).detail).toBeTruthy();
 });
 
+test("HR head adds a gate camera and its password is not shown", async ({ browser }) => {
+  const p = await as(browser, "hr_head"), name = `Gate ${Date.now()}`;
+  await p.goto("/cameras");
+  await p.getByRole("button", { name: "Add a camera" }).click();
+  const box = p.getByRole("dialog");
+  await box.getByLabel("Name", { exact: false }).first().fill(name);
+  await box.getByLabel("Address").fill("rtsp://viewer:hidden-word@192.0.2.10:554/stream1");
+  await choose(box, "Site", "");
+  await box.getByRole("button", { name: "Add camera" }).click();
+  const card = p.locator(".camera").filter({ hasText: name });
+  await expect(card.getByText("Not started")).toBeVisible();
+  await card.getByRole("button", { name: "Settings" }).click();
+  await expect(p.getByRole("dialog").getByLabel("Address")).toHaveValue("rtsp://192.0.2.10:554/stream1");
+  await expect(p.getByRole("dialog").getByLabel("User name")).toHaveValue("viewer");
+  expect(JSON.stringify(await read(p, "r/cameras/"))).not.toContain("hidden-word");
+});
+
 test("system administrator changes a permission and a rule, and sees no pay", async ({ browser }) => {
   const p = await as(browser, "sysadmin");
   await p.goto("/permissions");

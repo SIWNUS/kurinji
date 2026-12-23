@@ -45,6 +45,12 @@ It checks the files, asks you to type RESTORE, loads into a new database first, 
 3. `docker compose -f compose.prod.yml up -d --build`. The setup step changes the tables first; the rest starts after it.
 4. To go back: check out the earlier version and restore the backup. Table changes are not undone by themselves.
 
+## Gate cameras
+
+The `cameras` service reads the RTSP streams; it uses almost nothing while there are no cameras. The server must reach each camera, usually on TCP port 554. If the server is outside the site, connect the site with a VPN. **Never open a camera to the internet.** RTSP sends the video unencrypted unless the camera offers `rtsps://`.
+
+One program looks at about four pictures a second when one person is in view, and fewer in a crowd, measured on a 4-processor test server. That is about two busy cameras. For more, set `CAMERA_PROCESSES`; each needs a processor core. Use a stream of about 1280 by 720.
+
 ## Changing the encryption key
 
 Put the new key first and keep the old one after a comma: `FIELD_ENCRYPTION_KEYS=new,old`. New values use the new key. Keep the old key as long as old values or backups exist.

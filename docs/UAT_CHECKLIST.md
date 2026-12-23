@@ -19,6 +19,7 @@ Do this on a test server with a copy of your own data. Write name, date and resu
 | Payroll | Run a simulation, open one line of a payslip | It shows how the amount was reached | |
 | HR head | Open a case, open the dashboards | Case opens; dashboards show no case details | |
 | Management | Look for names | Totals only | |
+| System admin, then site supervisor | Add a gate camera, test it, walk past it | The name appears under the camera and on Site today | |
 | Site supervisor | Start the shared phone, let a worker punch | Name appears under Workers today | |
 | System admin | Look for salaries and cases | Neither is available | |
 | Candidate | Apply on the careers site, check the status | Only their own application | |

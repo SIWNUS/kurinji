@@ -63,3 +63,7 @@ One line each: what was unclear, and what was chosen.
 - Without a mail server, messages are dropped on a live installation, so that password links never reach a log.
 - LinkedIn is supported from interface version 202611 only.
 - One known weakness in Pillow (ImageMath) is accepted, because that part is never used and no fix exists yet.
+- A camera records only workers who agreed to cameras; consent given earlier for the shared phone does not cover them.
+- One camera for both ways marks a person as "seen". That opens or closes the day and is never a break.
+- Camera addresses may be on the internal network, but not on the server itself or on link-local addresses. Changing the address to another machine clears the saved password.
+- The design follows the Nilgiri hills and the paper attendance register: hill green, kurinji blue, marigold.

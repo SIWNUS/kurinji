@@ -60,8 +60,8 @@ def csv_bytes(headers, rows):
 CSS = """@page{size:A4 %s;margin:14mm 12mm;@bottom-right{content:counter(page) ' / ' counter(pages);font-size:8pt;color:#666}}
 body{font-family:'Noto Sans','Noto Sans Tamil','Noto Sans Devanagari',sans-serif;font-size:9pt;color:#1d1b2e;line-height:1.45}
 h1{font-size:15pt;margin:0 0 4pt}h2{font-size:11pt;margin:12pt 0 4pt}table{width:100%%;border-collapse:collapse;margin:6pt 0}
-th{text-align:left;border-bottom:1pt solid #4b3f8f;padding:3pt 5pt}td{padding:3pt 5pt;border-bottom:.4pt solid #ccc;vertical-align:top}.n{text-align:right}
-.muted{color:#666}.total td{font-weight:bold;border-top:1pt solid #4b3f8f}"""
+th{text-align:left;border-bottom:1pt solid #17382d;padding:3pt 5pt}td{padding:3pt 5pt;border-bottom:.4pt solid #ccc;vertical-align:top}.n{text-align:right}
+.muted{color:#666}.total td{font-weight:bold;border-top:1pt solid #17382d}"""
 
 
 def no_fetch(url, *a, **k):

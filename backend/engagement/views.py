@@ -90,7 +90,7 @@ class Certificate(APIView):
         n = one(request.user, "enrolments", pk)
         if not n.completed_on:
             raise Problem("The certificate is ready once the course is complete.", code=409)
-        html = f"""<style>@page{{size:A4 landscape;margin:18mm}}body{{font-family:'DejaVu Sans',sans-serif;text-align:center;color:#1d1b2e;border:3px solid #4b3f8f;padding:30mm 10mm}}h1{{color:#4b3f8f;font-size:28pt}}p{{font-size:14pt}}</style><h1>Certificate of training</h1><p>{escape(n.employee.company.legal_name or n.employee.company.name)} certifies that</p><p style="font-size:22pt"><b>{escape(n.employee.name)}</b> ({escape(n.employee.code)})</p><p>completed <b>{escape(n.course.name)}</b> on {n.completed_on:%d %B %Y}{f' with {n.post_score:.0f}%' if n.post_score is not None else ''}.</p><p>{f'Valid until {n.expires_on:%d %B %Y}. ' if n.expires_on else ''}Certificate {escape(n.certificate_number)}</p>"""
+        html = f"""<style>@page{{size:A4 landscape;margin:18mm}}body{{font-family:'DejaVu Sans',sans-serif;text-align:center;color:#1d1b2e;border:3px solid #17382d;padding:30mm 10mm}}h1{{color:#17382d;font-size:28pt}}p{{font-size:14pt}}</style><h1>Certificate of training</h1><p>{escape(n.employee.company.legal_name or n.employee.company.name)} certifies that</p><p style="font-size:22pt"><b>{escape(n.employee.name)}</b> ({escape(n.employee.code)})</p><p>completed <b>{escape(n.course.name)}</b> on {n.completed_on:%d %B %Y}{f' with {n.post_score:.0f}%' if n.post_score is not None else ''}.</p><p>{f'Valid until {n.expires_on:%d %B %Y}. ' if n.expires_on else ''}Certificate {escape(n.certificate_number)}</p>"""
         return exports.download(exports.pdf_bytes(html, True), "application/pdf", f"Certificate-{n.employee.code}-{n.course.code}.pdf")
 
 
