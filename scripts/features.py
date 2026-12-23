@@ -28,7 +28,8 @@ SCREEN_API = {"/pipeline": "pipeline", "/compare": "compare", "/approvals": "app
 
 def results(path):
     out = {}
-    for c in ET.parse(path).iter("testcase"):
+    # Sorted, because tests run side by side finish in a different order each time.
+    for c in sorted(ET.parse(path).iter("testcase"), key=lambda c: (c.get("classname", ""), c.get("name", ""))):
         bad = any(x.tag in ("failure", "error", "skipped") for x in c)
         out[c.get("classname").split(".")[-1] + "::" + c.get("name")] = not bad
     return out
