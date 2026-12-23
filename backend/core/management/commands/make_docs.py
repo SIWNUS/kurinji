@@ -10,7 +10,7 @@ from django.db import models
 from core import access, menus
 from core.fields import EncryptedField
 from core.resources import REGISTRY
-from seed import guides, rules
+from seed import guides, rules, system
 
 OUR = [a for a in apps.get_app_configs() if a.path.startswith(str(settings.BASE_DIR))]
 MADE = "<!-- Made by `python manage.py make_docs`. Change the code, not this file. -->\n\n"
@@ -45,6 +45,7 @@ class Command(BaseCommand):
         (self.root / "user-guides").mkdir(parents=True, exist_ok=True)
         self.dictionary()
         self.matrix()
+        self.approvals()
         self.user_guides()
         self.rules()
         self.stdout.write("Written.")
@@ -103,6 +104,36 @@ class Command(BaseCommand):
         out.append(table(["Function or class", *(n for n, _ in WHO.values())],
                          [[p["label"], *("; ".join(f"{''.join(a)} {SCOPE[s]}" for s, a in by[k].get(key, {}).items()) or "–" for k in WHO)] for key, p in access.PSEUDO.items()]))
         self.save("PERMISSION_MATRIX.md", "\n".join(out))
+
+    def approvals(self):
+        """One row for each kind of request, from the same list that a new installation gets."""
+        sign = {"eq": "is", "gt": "above", "gte": "at least", "lt": "below", "lte": "at most"}
+
+        def who(kind, role, when):
+            name = WHO[role][0] if kind == "role" else {"manager": "Manager", "manager2": "Manager's manager", "department_head": "Department head"}[kind]
+            for x in when:
+                name += f", only if {x['field'].split('.')[-1].replace('_', ' ')} {sign[x['op']]} {'yes' if x['value'] is True else x['value']}"
+            return name
+
+        most = max(len(steps) for *_, steps in system.WORKFLOWS)
+        rows = []
+        for _, name, conditions, steps in system.WORKFLOWS:
+            cells = [f"{who(*to, when)} ({hours} h)" for _, to, hours, when in steps]
+            only = "; ".join(f"{x['field'].split('.')[-1].replace('_', ' ')} {sign[x['op']]} {'yes' if x['value'] is True else x['value']}" for x in conditions)
+            rows.append([f"{name} ({only})" if only else name, *cells, *["–"] * (most - len(cells))])
+        self.save("APPROVAL_MATRIX.md", "\n".join([
+            "# Approval matrix\n", MADE,
+            "These are the starting rules. The HR head and the system administrator change them under **Approval flows**: steps, approvers, amounts, time limits, and separate rules for one company. A change applies to new requests.\n",
+            "Steps run from left to right. The hours are the time limit of the step.\n",
+            table(["Request", *(f"Step {i}" for i in range(1, most + 1))], rows),
+            "## Rules for every request\n",
+            "- Nobody approves their own request. It goes to their manager or the HR head instead.\n- An approver who has left is replaced by the next person above.\n- When an approver is on leave, their manager can also act, unless the approver named a delegate.\n"
+            "- After the time limit, the HR head can also act on steps of other roles. On any other step, the approver's own manager can.\n- An approver can approve, return or reject. Every decision is kept with name, time and comment.\n",
+            "## Approvals with a second person\n",
+            table(["Record", "Prepared by", "Approved by", "Rule"], [
+                ["Payroll run", f"{WHO['payroll'][0]} or {WHO['hr_head'][0]}", f"{WHO['payroll'][0]} or {WHO['hr_head'][0]}", "Never the person who prepared it"],
+                ["Final settlement", f"{WHO['payroll'][0]} or {WHO['hr_head'][0]}", f"{WHO['payroll'][0]} or {WHO['hr_head'][0]}", "Never the person who prepared it"],
+                ["Appraisal", "Manager", WHO["hr_head"][0], "After the reviews and calibration"]])]))
 
     def user_guides(self):
         index = []

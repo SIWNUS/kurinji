@@ -55,6 +55,7 @@ With `DEBUG=1` and no Redis, background work runs at once, and mail is printed i
 | [Blueprint v2](docs/BLUEPRINT_V2.md) | What the product does and the rules it follows |
 | [Feature list](docs/FEATURES.csv) | Every feature with screen, API, roles, status and test |
 | [Architecture](docs/ARCHITECTURE.md) and [data dictionary](docs/DATA_DICTIONARY.md) | Developers |
+| [Approval matrix](docs/APPROVAL_MATRIX.md) | HR, approvers, auditors |
 | [Permission matrix](docs/PERMISSION_MATRIX.md) | Administrators, auditors |
 | [Deployment](docs/DEPLOYMENT.md) | Whoever runs the server |
 | [Admin guide](docs/ADMIN_GUIDE.md), [user guides](docs/user-guides/README.md) | Users |
