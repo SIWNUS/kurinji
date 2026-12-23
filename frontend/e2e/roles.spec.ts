@@ -19,7 +19,9 @@ test("employee punches, applies for leave and opens a payslip on a phone", async
   await p.goto("/my-pay");
   await p.locator("[data-help=payslips] a").first().click();
   await p.getByRole("button", { name: "Basic pay" }).click();
-  await expect(p.locator(".note").first()).toContainText("×");
+  // The explanation must fit the days of this payslip. Which one is newest depends on what the other tests have published.
+  const slip = await read(p, `payslips/${p.url().match(/\d+$/)![0]}/`);
+  await expect(p.locator(".note").first()).toHaveText(+slip.payable_days < +slip.period_days ? /× [\d.]+ payable of \d+ days$/ : "Full monthly amount");
   await p.goto("/payroll");
   await expect(p.getByText("You do not have access to this")).toBeVisible();
 });
