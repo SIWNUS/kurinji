@@ -3,6 +3,8 @@ reached when this was written. A payroll professional must check each value and 
 from datetime import date
 
 NOTE = "Not yet checked against the official text."
+SEEN = "The official page was read on 23 December 2026 and agrees. A payroll professional still has to verify it."
+ITAX = "https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-1"
 TG = "https://taxguru.in/"
 PF = "S.O. 5109(E), as reported by taxguru.in and corplawupdates.in"
 SLABS_NEW = [[400000, 0], [800000, 5], [1200000, 10], [1600000, 15], [2000000, 20], [2400000, 25], [None, 30]]
@@ -24,9 +26,10 @@ RULES = [
     ("forms", "", date(2000, 1, 1), date(2026, 3, 31), {"certificate": "Form 16", "quarterly": "Form 24Q", "declaration": "Form 12BB"}, "Income-tax Rules, 1962", TG, NOTE),
     ("forms", "", date(2026, 4, 1), None, {"certificate": "Form 130", "quarterly": "Form 138", "declaration": "Form 124"}, "Income-tax Rules, 2026, as reported by taxguru.in and taxclue.in", TG, NOTE),
     ("tax.new", "", date(2025, 4, 1), None, {"standard_deduction": 75000, "slabs": SLABS_NEW, "rebate_income": 1200000, "rebate_max": 60000, "marginal_relief": True, "surcharge": [[5000000, 0], [10000000, 10], [20000000, 15], [None, 25]], "cess": 4, "no_pan_percent": 20, "allows_deductions": False},
-     "Finance Act 2025 slabs, unchanged for 2026-27, as reported by taxguru.in", TG, NOTE + " Check the surcharge thresholds."),
+     "Income Tax Department portal (slabs, rebate, surcharge, cess) and Memorandum to the Finance Bill 2026, Part I-B, for tax year 2026-27", ITAX,
+     SEEN + " The standard deduction of 75,000 and the rate without a PAN were not on those pages."),
     ("tax.old", "", date(2025, 4, 1), None, {"standard_deduction": 50000, "slabs": OLD, "slabs_60": [[300000, 0], *OLD[1:]], "slabs_80": [[500000, 0], *OLD[2:]], "rebate_income": 500000, "rebate_max": 12500, "marginal_relief": False, "surcharge": [[5000000, 0], [10000000, 10], [20000000, 15], [50000000, 25], [None, 37]], "cess": 4, "no_pan_percent": 20,
-                                             "allows_deductions": True, "limits": {"80c": 150000, "80d": 25000, "home_loan": 200000}}, "Old regime, as reported by taxguru.in", TG, NOTE + " The higher health insurance limit for senior citizens is not applied automatically."),
+                                             "allows_deductions": True, "limits": {"80c": 150000, "80d": 25000, "home_loan": 200000}}, "Income Tax Department portal (slabs by age, rebate, surcharge, cess)", ITAX, SEEN + " The deduction limits and the standard deduction were not on that page. The higher health insurance limit for senior citizens is not applied automatically."),
     ("pt", "TN/Chennai", date(2024, 4, 1), None, {"basis": "half_yearly", "slabs": [[21000, 0], [30000, 180], [45000, 425], [60000, 930], [75000, 1025], [None, 1250]], "collect_months": [9, 3]}, "Greater Chennai Corporation half-yearly slabs, from secondary sources", "https://chennaicorporation.gov.in/", NOTE + " Sources disagree on the start date (April or October 2024), and the 60,001 to 75,000 slab needs a check."),
     ("pt", "MH", date(2023, 4, 1), None, {"basis": "monthly", "slabs": [[7500, 0], [10000, 175], [None, 200]], "february": 300, "female_exempt_upto": 25000}, "Maharashtra professional tax, from secondary sources", TG, NOTE),
     ("pt", "KA", date(2025, 4, 1), None, {"basis": "monthly", "slabs": [[24999, 0], [None, 200]], "february": 300}, "Karnataka professional tax, from secondary sources", TG, NOTE + " Sources disagree on the threshold (15,000 or 25,000)."),

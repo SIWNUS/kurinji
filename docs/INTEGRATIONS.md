@@ -1,0 +1,70 @@
+# Integration guide
+
+Set up connectors under **Integrations** as system administrator. Each has settings, a test, a log and repeat attempts (after 10, 20, 40 minutes and so on). A connector says **Connected** only after its test has passed. Secrets are stored encrypted and never shown again.
+
+## Job boards
+
+| Connector | Account | State |
+|---|---|---|
+| Google for Jobs | none | Works once the site is public. Job pages carry `JobPosting` data; the sitemap is `/careers/sitemap.xml` |
+| XML feed | none, but each board must accept the feed | `/careers/jobs.xml`. Some element names could not be compared with Indeed's page, which refuses automated reading. Let the board validate the feed |
+| Indeed Job Sync | Indeed partner | Written from the published interface; the token address, scope and salary and expiry fields still need a check with Indeed |
+| LinkedIn | LinkedIn partner | Follows LinkedIn's version 202611 (`simpleJobPostings:batchCreate`), read on 23 December 2026. **LinkedIn says it takes no new partners for this interface** and points to Apply Connect |
+| Naukri and others | the board's API access | Generic REST connector |
+
+The product never reads job boards by scraping and never signs in to one like a person.
+
+**Generic REST connector:** address for a new job, address for closing one, address for the test, name of the header with the key, and a JSON template. `{id} {title} {description} {company} {city} {state} {postcode} {url} {date} {employment_type} {salary_min} {salary_max}` are filled in.
+
+## Webhooks
+
+**Out.** Signed JSON for `job.open`, `job.close`, `employee.joined`, `exit.approved`, `lastday.reached`, `movement.approved`, `asset.request`:
+
+```json
+{"event": "employee.joined", "data": {"code": "VIN0042"}}
+```
+
+**In.** `POST /api/webhooks/<number>/`, the address on the connector. Purpose `punches`:
+
+```json
+{"punches": [{"code": "VIN0042", "at": "2026-04-01T08:58:00+05:30", "id": "991", "device": "gate-1", "direction": "in"}]}
+```
+
+`direction` may be left out. A repeated `id` from the same device is ignored, so a device may send again safely. At most 5,000 at a time. The answer lists accepted, repeated and wrong rows. Purpose `applications`: `{"job": "site-engineer", "name": "", "email": "", "phone": "", "location": "", "cover_note": "", "consent": true}`.
+
+**Signature**, both directions: headers `X-Timestamp` (seconds) and `X-Signature` = HMAC-SHA256 in hexadecimal over `timestamp + "." + body` with the shared secret. Messages older than five minutes are refused.
+
+```python
+import hashlib, hmac, time
+stamp = str(int(time.time()))
+sign = hmac.new(secret.encode(), f"{stamp}.".encode() + body, hashlib.sha256).hexdigest()
+```
+
+## Accounting
+
+Locking a run makes a journal, which can be downloaded as Excel in any case.
+
+- **REST:** `{"company", "date", "lines": [{"account", "cost_centre", "debit", "credit"}]}` to your address.
+- **Tally:** posts a voucher to Tally's XML server. Ledger names must match. Tally is usually on the office network, so the server needs `INTEGRATIONS_ALLOW_PRIVATE=1`.
+
+## Banks
+
+Bank files come from **Payments** after a run is locked. Check the format once with your bank.
+
+## Company sign-in, mail, notifications
+
+See the [deployment guide](DEPLOYMENT.md).
+
+## AI
+
+The administrator adds a key under **AI settings**: Anthropic, OpenAI, Google Gemini or any OpenAI-compatible address. Press **Test**, then choose a model for each feature and a monthly limit. Personal keys work only if the administrator allows them. Addresses inside your network are refused unless `AI_ALLOW_PRIVATE_ENDPOINTS=1`.
+
+Before text is sent, ID numbers, bank details, phone numbers, email and postal addresses are removed. Names and amounts can remain, so agree on data handling with the provider. Sending images to a provider is off until the administrator turns it on.
+
+## Faces
+
+The built-in matcher runs on your server; nothing goes to a third party. `FACE_ADAPTER` selects the adapter in `workforce/faces.py`. Its passive liveness check is not certified, and the licence of its model file should be confirmed before commercial use.
+
+## API
+
+`/api/docs/` when signed in. Requests use the sign-in cookie and, for changes, the `X-CSRFToken` header. For machine-to-machine data use webhooks.

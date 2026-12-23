@@ -48,7 +48,7 @@ class Me(APIView):
         e = u.employee
         return Response({
             "id": u.pk, "name": u.full_name, "username": u.username, "email": u.email, "language": u.language, "mfa": u.mfa_enabled, "must_change_password": u.must_change_password, "preferences": u.preferences,
-            "employee": {"id": e.pk, "code": e.code, "name": e.name, "photo": e.photo_id, "site": str(e.site), "designation": str(e.designation or ""), "manager": e.manager.name if e.manager else None} if e else None,
+            "employee": {"id": e.pk, "code": e.code, "name": e.name, "photo": e.photo_id, "site": str(e.site), "site_id": e.site_id, "designation": str(e.designation or ""), "manager": e.manager.name if e.manager else None} if e else None,
             "candidate": u.candidate_id, "roles": [{"key": r, "name": names.get(r, r), "menu": menus.menu(r, access)} for r in roles],
             "can": {k: sorted({a for (res, a) in access.grants if res == k}) for k in sorted({res for res, _ in access.grants})},
             "resources": {r.key: {"label": r.label, "plural": r.label_plural, "module": MODULE.get(r.module, r.module), "nav": r.nav} for r in REGISTRY.values() if access.can(r)},
@@ -387,8 +387,8 @@ class ReportPreview(APIView):
                 raise Problem("You do not have permission to export this.", code=403)
             title = str(request.data.get("name") or REGISTRY[d["resource"]].label_plural)[:100]
             audit.note("export", f"Report {title} as {fmt}", {"definition": [None, d]})
-            return exports.export(fmt, title, heads, rows, "; ".join(reports.describe(d)))
-        return Response({"columns": heads, "rows": rows, "filters": reports.describe(d), "more": len(rows) >= 500})
+            return exports.export(fmt, title, heads, rows, "; ".join(reports.describe(d, request.user)))
+        return Response({"columns": heads, "rows": rows, "filters": reports.describe(d, request.user), "more": len(rows) >= 500})
 
 
 class ReportRun(APIView):
@@ -404,8 +404,8 @@ class ReportRun(APIView):
             if not Access.of(request.user).can(rep.resource, "export"):
                 raise Problem("You do not have permission to export this.", code=403)
             audit.note("export", f"Report {rep.name} as {fmt}", model="core.ReportDefinition", object_id=rep.pk)
-            return exports.export(fmt, rep.name, heads, rows, "; ".join(reports.describe(d)))
-        return Response({"id": rep.pk, "name": rep.name, "definition": d, "columns": heads, "rows": rows, "filters": reports.describe(d), "more": len(rows) >= 500, "can_edit": rep.owner_id == request.user.pk})
+            return exports.export(fmt, rep.name, heads, rows, "; ".join(reports.describe(d, request.user)))
+        return Response({"id": rep.pk, "name": rep.name, "definition": d, "columns": heads, "rows": rows, "filters": reports.describe(d, request.user), "more": len(rows) >= 500, "can_edit": rep.owner_id == request.user.pk})
 
 
 # ---------------------------------------------------------------- imports

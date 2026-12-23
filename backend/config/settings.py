@@ -132,7 +132,7 @@ DATA_UPLOAD_MAX_NUMBER_FIELDS = 5000
 
 MAILERS = {"default": {"BACKEND": "django.core.mail.backends.smtp.EmailBackend", "OPTIONS": {
     "host": env("EMAIL_HOST"), "port": int(env("EMAIL_PORT", "587")), "username": env("EMAIL_HOST_USER", ""), "password": env("EMAIL_HOST_PASSWORD", ""),
-    "use_tls": flag("EMAIL_USE_TLS", True), "timeout": 15}} if env("EMAIL_HOST") else {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
+    "use_tls": flag("EMAIL_USE_TLS", True), "timeout": 15}} if env("EMAIL_HOST") else {"BACKEND": f"django.core.mail.backends.{'console' if DEBUG else 'dummy'}.EmailBackend"}}  # links to reset a password must not reach a live log
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "hr@localhost")
 VAPID_PRIVATE_KEY = env("VAPID_PRIVATE_KEY", "")
 VAPID_PUBLIC_KEY = env("VAPID_PUBLIC_KEY", "")

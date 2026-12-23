@@ -421,7 +421,7 @@ def test_reports_from_builder_to_scheduled_copies(web, w, hr, today):
         w.employee()
     d = {"resource": "employees", "columns": ["code", "first_name", "site"], "filters": [{"field": "status", "op": "eq", "value": "active"}]}
     r = hr.send("post", "reports/preview/", d)
-    assert len(r["rows"]) == 3 and r["filters"]
+    assert len(r["rows"]) == 3 and all("_" not in f for f in r["filters"])
     hr.send("post", "reports/preview/", {"resource": "employees", "columns": ["pan"]}, want=400)
     hr.send("post", "reports/preview/", {"resource": "cases", "columns": ["title"]}, want=400)
     g = hr.send("post", "reports/preview/", {"resource": "employees", "group_by": ["site"], "aggregates": [{"fn": "count"}]})

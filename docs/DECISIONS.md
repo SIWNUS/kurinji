@@ -39,3 +39,27 @@ One line each: what was unclear, and what was chosen.
 
 ## Product
 - The product is called Kurinji. The demo companies (Veldra Group) are invented.
+- The demo data is created without sending any mail. Its password is random unless one is given.
+- The first account needs a setup code from the server's log, and becomes HR head and system administrator.
+
+## Later choices
+- Site times default to Asia/Kolkata.
+- Company sign-in matches existing accounts by verified email and never creates accounts.
+- Practice mode offers only the roles a person already holds. A shared phone set up in practice stays in practice.
+- Only an HR head may widen access to sensitive records.
+- Dashboard groups with fewer than three people are shown under “Other”.
+- A repeated application gets its answer by email only, so nobody can find out who has applied.
+- Registers and returns need access to the whole company.
+- When several shift assignments fit, the most specific one counts.
+- An import writes changed rows to the audit log one by one, and new rows as one summary.
+- A requisition is approved by department head, HR, finance and management, in that order.
+- An employee can name any colleague in a grievance or as feedback giver.
+- Company and department goals are visible to all staff so that own goals can be linked to them.
+- A scheduled report stays inside the system; only a link is sent.
+- There should be at least two HR heads, so that a grievance about one can be handled.
+- An agency's fee is booked as a hiring cost when its candidate joins.
+- Pay components outside the CTC are added on top of it.
+- The increment guide fills only an empty recommendation. The list of people eligible for promotion informs; people decide.
+- Without a mail server, messages are dropped on a live installation, so that password links never reach a log.
+- LinkedIn is supported from interface version 202611 only.
+- One known weakness in Pillow (ImageMath) is accepted, because that part is never used and no fix exists yet.

@@ -534,8 +534,8 @@
 + Careers | Public careers site | Search, filters, job pages, form with consent, status tracking, rate limits and spam checks | /careers | O:applying_and_checks
 + Careers | Google for Jobs | JobPosting data in server-rendered pages, and a sitemap | /careers | O:job_page
 + Connectors | XML job feed | Feed that Indeed and other job sites can read | /integrations | O:job_page | Some element names could not be checked because docs.indeed.com was blocked.
-+ Connectors | Indeed Job Sync | Adapter with settings, connection test, log and retry | /integrations | O:job_goes_to | needs external account
-+ Connectors | LinkedIn job posting | Adapter with settings, connection test, log and retry | /integrations | O:job_goes_to | needs external account
++ Connectors | Indeed Job Sync | Adapter with settings, connection test, log and retry | /integrations | O:indeed_opens | needs external account
++ Connectors | LinkedIn job posting | Adapter with settings, connection test, log and retry | /integrations | O:linkedin_opens | needs external account
 + Connectors | Naukri and other partner systems | Configurable REST adapter | /integrations | O:job_goes_to | needs external account
 + Connectors | Signed webhooks in and out | HMAC signature, retries and log | /integrations | O:signed_webhook
 + AI | Company and personal keys | Encrypted, never sent back to the browser, with a test button | /ai-settings,ai-keys | A:the_key_never

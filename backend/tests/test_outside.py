@@ -156,6 +156,51 @@ def test_job_goes_to_connected_boards_and_failures_are_retried(job, net_, w, set
     assert log.status == "ok" and log.attempts == 2
 
 
+class Partner:
+    """Stands in for a job board: gives a token, then the answers in order."""
+
+    def __init__(self, *answers):
+        self.calls, self.answers = [], list(answers)
+
+    def __call__(self, method, url, **kw):
+        self.calls.append((url, kw))
+        body = {"access_token": "tok"} if "oauth" in url else self.answers.pop(0)
+        return type("R", (), {"status_code": 200, "text": json.dumps(body), "json": lambda _: body})()
+
+
+def test_linkedin_opens_and_closes_a_job(job, monkeypatch):
+    c = Connector.objects.create(kind="linkedin", name="LinkedIn", enabled=True, status="connected", secret="k1", config={"client_id": "a", "organization_id": "77", "api_version": "202611"})
+    net = Partner({"elements": [{"id": "urn:li:simpleJobPostingTask:1", "status": 202}]}, {"elements": [{"status": 400, "error": {"message": "Bad location"}}]}, {"elements": [{"id": "x", "status": 202}]})
+    monkeypatch.setattr(connectors.net, "request", net)
+    p = connectors.job_payload(job)
+    assert connectors.deliver(c, "job.open", p).status == "ok"
+    url, kw = net.calls[1]
+    sent = kw["json"]["elements"][0]
+    assert url == "https://api.linkedin.com/rest/simpleJobPostings:batchCreate" and kw["headers"] == {"Authorization": "Bearer tok", "LinkedIn-Version": "202611"}
+    assert sent["jobPostingOperationType"] == "CREATE" and sent["integrationContext"] == "urn:li:organization:77" and sent["listedAt"].isdigit() and sent["companyApplyUrl"].endswith(job.slug)
+    log = connectors.deliver(c, "job.open", p)
+    assert log.status != "ok" and "Bad location" in log.response
+    connectors.deliver(c, "job.close", p)
+    assert net.calls[-1][1]["json"] == {"elements": [{"externalJobPostingId": p["id"], "jobPostingOperationType": "CLOSE"}]}
+    c.config["api_version"] = "202501"
+    assert "202611 or later" in connectors.test(c)["detail"]
+
+
+def test_indeed_opens_and_closes_a_job(job, monkeypatch):
+    c = Connector.objects.create(kind="indeed", name="Indeed", enabled=True, status="connected", secret="k1", config={"client_id": "a", "source_name": "Src", "contact_email": "hr@example.com"})
+    net = Partner({"data": {"jobsIngest": {"createSourcedJobPostings": {"results": [{"jobPosting": {"sourcedPostingId": "ind-9"}}]}}}}, {"data": {"jobsIngest": {}}}, {"errors": [{"message": "No access"}]})
+    monkeypatch.setattr(connectors.net, "request", net)
+    p = connectors.job_payload(job)
+    assert connectors.deliver(c, "job.open", p).status == "ok"
+    sent = net.calls[1][1]["json"]["variables"]["input"]["jobPostings"][0]
+    assert sent["body"]["title"] == job.title and sent["metadata"]["jobPostingId"] == p["id"] and sent["metadata"]["url"] == p["url"]
+    c.refresh_from_db()
+    assert c.config["posted"] == {p["id"]: "ind-9"}
+    connectors.deliver(c, "job.close", p)
+    assert net.calls[-1][1]["json"]["variables"]["input"] == {"jobs": [{"sourcedPostingId": "ind-9"}]}
+    assert "No access" in connectors.deliver(c, "job.open", p).response
+
+
 def test_secret_is_write_only(web, w, net_):
     admin = web(w.user(None, "sysadmin", everywhere=True))
     c = Connector.objects.create(kind="rest", name="Board", config={})

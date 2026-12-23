@@ -160,8 +160,9 @@ def email_candidate(candidate, subject, body):
     from django.core.mail import send_mail
 
     from core.db import in_practice, on_commit
+    from core.notify import inside_only
 
-    if not in_practice() and candidate.email:
+    if not in_practice() and not inside_only.get() and candidate.email:
         on_commit(lambda: send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [candidate.email], fail_silently=True))
 
 

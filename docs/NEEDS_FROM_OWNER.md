@@ -5,13 +5,13 @@ Everything here is built and tested against a stand-in. Nothing is shown as work
 | Item | Why it is needed | Where to enter it |
 |---|---|---|
 | GitHub sign-in | The code is committed locally. It could not be pushed because no valid GitHub sign-in was available. Create a **private** repository `hrms-platform`, then push `main`. | GitHub |
-| Payroll professional | Every statutory rule must be checked against the official text. No official site could be reached when the values were entered, so all sources are secondary and “verified by” is empty. | Statutory rules |
+| Payroll professional | Every statutory rule must be checked against the official text. The income tax slabs, rebate, surcharge and cess agree with the Income Tax Department portal and the 2026 Budget memorandum. All other values come from secondary sources, because the EPFO, ESIC and other official sites refuse automated reading or did not answer. “Verified by” is empty for every value. | Statutory rules |
 | AI provider key | Assistant, summaries, drafting and matching. The rest of the product works without it. | AI settings |
 | Mail server | Email notifications. Without it, messages appear only inside the product. | `.env` |
 | Web push keys | Phone and desktop notifications. | `.env` |
 | Public domain and HTTPS certificate | Careers site, Google for Jobs, installable app, push. | Deployment guide |
 | Indeed partner account | Job Sync. | Connectors |
-| LinkedIn partner approval | Job posting. | Connectors |
+| LinkedIn partner approval | Job posting. LinkedIn states that it takes no new partners for this interface at present and points to Apply Connect. | Connectors |
 | Naukri or other partner APIs | Uses the configurable REST adapter. | Connectors |
 | Accounting system access | Posting of salary journals. | Connectors |
 | Single sign-on details | Optional company sign-in. | `.env` |
@@ -20,4 +20,6 @@ Everything here is built and tested against a stand-in. Nothing is shown as work
 
 ## Could not be checked here
 
-`docs.indeed.com` and `learn.microsoft.com` were blocked by the network this was built on. These details come from search results or memory and need a check before use: Indeed's token address and scope, its salary and expiry field names, some XML feed element names, and LinkedIn's operation for closing a job. Allow both hosts in the environment's network settings to have them checked.
+- **Indeed:** its documentation site answers automated readers with a security check, so these details need a person: the token address and scope, the salary and expiry field names, and some XML feed element names.
+- **Statutory sources:** see `STATUTORY_VALUES.md`, column Note.
+- **Real devices:** the shared phone was tested with a simulated camera and test photos, not on a phone at a site.

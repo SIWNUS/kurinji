@@ -184,10 +184,31 @@ def shown(v, f, t=None):
     return clean(v)
 
 
-def describe(d, r=None):
+OP_WORDS = {"eq": "is", "ne": "is not", "gt": "is more than", "gte": "is at least", "lt": "is less than", "lte": "is at most", "in": "is one of", "contains": "contains", "blank": "is empty",
+            "this_month": "is in this month", "last_month": "is in last month", "last_days": "is in the last days:", "next_days": "is in the next days:"}
+
+
+def describe(d, user):
     """The filters in words, shown above every report so a reader can check what it covers."""
-    words = {"eq": "is", "ne": "is not", "gt": "is more than", "gte": "is at least", "lt": "is less than", "lte": "is at most", "in": "is one of", "contains": "contains", "blank": "is empty", "this_month": "is in this month", "last_month": "was last month", "last_days": "in the last days:", "next_days": "in the next days:"}
-    return [f"{c['field'].replace('_', ' ').replace('.', ' ')} {words.get(c.get('op', 'eq'), '')} {'' if c.get('value') is None else ', '.join(map(str, c['value'])) if isinstance(c['value'], list) else c['value']}".strip() for c in d.get("filters", [])]
+    access, r, out = Access.of(user), REGISTRY.get(d.get("resource", "")), []
+
+    def word(f, v):
+        if isinstance(f, models.BooleanField):
+            return "yes" if str(v).lower() in ("1", "true", "yes") else "no"
+        if f.is_relation and str(v).isdigit():
+            target = BY_MODEL.get(f.related_model)
+            found = access.filter(target).filter(pk=v).first() if target else None   # only names this person may see
+            return str(found) if found else f"record {v}"
+        return str(dict(f.flatchoices).get(v, v)) if getattr(f, "choices", None) else str(v)
+
+    for c in d.get("filters", []):
+        _, f, label, _ = field_at(r, c["field"], access)
+        op, v = c.get("op", "eq"), c.get("value")
+        if op == "in" and not isinstance(v, list):
+            v = [x.strip() for x in str(v).split(",")]
+        shown = "" if op in ("blank", "this_month", "last_month") or v is None else ", ".join(word(f, x) for x in v) if isinstance(v, list) else word(f, v)
+        out.append(f"{label} {OP_WORDS.get(op, '')} {shown}".strip())
+    return out
 
 
 def definition(rep):
@@ -236,7 +257,7 @@ def send_due(today=None):
             if not s.recipient.is_active:
                 raise Problem("The recipient's account is off.")
             heads, rows = run(definition(s.report), s.recipient)
-            data, kind, ext = exports.make(s.format, s.report.name, heads, rows, "; ".join(describe(definition(s.report))))
+            data, kind, ext = exports.make(s.format, s.report.name, heads, rows, "; ".join(describe(definition(s.report), s.recipient)))
             doc = Document(name=f"{s.report.name} {today:%d %b %Y}.{ext}", content_type=kind.split(";")[0], size=len(data), sha256="", created_by=s.recipient)
             doc.file.save(f"report.{ext}", ContentFile(data))
             notify([s.recipient], f"Your report is ready: {s.report.name}", f"{len(rows)} rows.", f"/files/{doc.pk}", "report")

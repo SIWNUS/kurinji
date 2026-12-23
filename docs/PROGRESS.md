@@ -3,20 +3,16 @@
 Read this and `FEATURES.csv` first when continuing.
 
 ## Done
-- Data model for all modules, resource registry, permissions, workflow, audit, automation, notifications, letters, imports, exports, reports, connectors.
-- Attendance, leave, payroll, statutory, settlement engines. The ten required cases pass (`backend/tests/test_ten_cases.py`).
-- System setup command: roles, rules, templates, workflows, automation.
+All 32 modules, shared services, AI, careers site, connectors, shared phone, demo data, containers, backup and restore, CI and documents. Every row of `FEATURES.csv` is done with a passing test, or finished and waiting for an outside account.
 
-## Next
-1. Sign-in, platform, kiosk, AI, careers and analytics endpoints; full URL list.
-2. Demo data, permission tests, AI tests.
-3. Web app, browser tests, screenshots.
-4. Containers, CI, guides.
+## Open
+- Push to a private GitHub repository `hrms-platform`; CI has not run on GitHub yet.
+- Items in `NEEDS_FROM_OWNER.md`, above all the check by a payroll professional.
 
-## Run the backend
-```
-cd backend && export DEBUG=1
-python manage.py migrate && python manage.py migrate --database practice
-python manage.py setup_system
-pytest -n 4
-```
+## Run
+`docker compose up --build`, then <http://localhost:8080>. See the README for development and tests.
+
+## Working rules
+- After changing models, permissions, statutory rules or help texts: `python manage.py make_docs`.
+- After changing tests or features: run pytest with `--junitxml` and then `scripts/features.py`. The map from features to tests is `scripts/feature_map.txt`.
+- One line in `DECISIONS.md` for each choice the blueprint leaves open.

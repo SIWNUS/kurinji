@@ -126,7 +126,7 @@ def use(user, name, a, state):
             raise Problem("That kind of record cannot be used here.")
         d.setdefault("group_by", ["status"] if "status" in getattr(REGISTRY.get(d.get("resource")), "fields", {}) else [])
         heads, rows = reports.run(d, user, 60)
-        state["filters"] = reports.describe(d)
+        state["filters"] = reports.describe(d, user)
         result = {"filters_used": state["filters"], "columns": heads, "rows": rows}
     elif name == "prepare_request":
         draft = prepare(user, access, a)

@@ -152,11 +152,17 @@ class IndeedSync(Adapter):
 @adapter
 class LinkedInJobs(Adapter):
     key, label, group = "linkedin", "LinkedIn Jobs", "Job boards"
-    help = "Needs LinkedIn Talent Solutions partner access. LinkedIn gives you the client ID, secret and organisation ID."
-    fields = [("client_id", "Client ID", True), ("organization_id", "Organisation ID", True), ("api_version", "LinkedIn API version, such as 202501", True)]
+    help = "Needs LinkedIn Talent Solutions partner access. LinkedIn gives you the client ID, secret and organisation ID. LinkedIn said in late 2026 that it takes no new partners for this; ask them about Apply Connect."
+    fields = [("client_id", "Client ID", True), ("organization_id", "Organisation ID", True), ("api_version", "LinkedIn API version, 202611 or later", True)]
     secret_label = "Client secret"
     events = ("job.open", "job.close")
-    TOKEN, API = "https://www.linkedin.com/oauth/v2/accessToken", "https://api.linkedin.com/rest/simpleJobPostings"
+    TOKEN, API = "https://www.linkedin.com/oauth/v2/accessToken", "https://api.linkedin.com/rest/simpleJobPostings:batchCreate"
+
+    def config(self, c):
+        super().config(c)
+        if not str(c.config["api_version"]).isdigit() or int(c.config["api_version"]) < 202611:
+            raise Problem("Enter LinkedIn API version 202611 or later, for example 202611. Older versions work differently.")
+        return c.config
 
     def test(self, c):
         self.config(c)
@@ -168,12 +174,12 @@ class LinkedInJobs(Adapter):
         e = {"externalJobPostingId": p["id"], "jobPostingOperationType": "CLOSE" if operation == "job.close" else "CREATE"}
         if operation != "job.close":
             e |= {"integrationContext": f"urn:li:organization:{c.config['organization_id']}", "companyApplyUrl": p["url"], "title": p["title"], "description": p["description"], "location": f"{p['city']}, {p['state']}, India",
-                  "listedAt": int(datetime.datetime.fromisoformat(p["date"]).timestamp() * 1000), "listingType": "BASIC"}
-        r = ok(net.request("POST", self.API, headers={"Authorization": f"Bearer {token(self.TOKEN, c)}", "X-Restli-Method": "batch_create", "X-Restli-Protocol-Version": "2.0.0", "Linkedin-Version": str(c.config["api_version"])}, json={"elements": [e]}))
+                  "listedAt": str(int(datetime.datetime.fromisoformat(p["date"]).timestamp() * 1000)), "listingType": "BASIC"}
+        r = ok(net.request("POST", self.API, headers={"Authorization": f"Bearer {token(self.TOKEN, c)}", "LinkedIn-Version": str(c.config["api_version"])}, json={"elements": [e]}))
         bad = [x for x in r.json().get("elements", []) if x.get("status", 200) >= 400]
         if bad:
             raise Problem(f"LinkedIn refused the job: {json.dumps(bad[0])[:300]}")
-        return "Sent to LinkedIn."
+        return "Sent to LinkedIn. It lists the job after its own checks."
 
 
 @adapter

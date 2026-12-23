@@ -202,5 +202,5 @@ def plain_report(user, question):
         except Problem as e:
             last = e.message
             continue
-        return {"name": str(d["name"])[:150], "definition": definition, "filters": reports.describe(definition), "columns": heads, "rows": rows}
+        return {"name": str(d["name"])[:150], "definition": definition, "filters": reports.describe(definition, user), "columns": heads, "rows": rows}
     raise Problem(f"This question could not be turned into a report. {last} Try the report builder instead.")

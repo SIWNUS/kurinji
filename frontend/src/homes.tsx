@@ -28,7 +28,7 @@ export function Punch({ p, big = true }: { p: Row; big?: boolean }) {
     <div className="ribbon-wrap"><Ribbon start={p.shift?.start} end={p.shift?.end} punches={p.punches} inside={p.inside} />{p.punches.length > 0 && <p className="small soft">{p.punches.map((x: Row) => `${({ in: "In", out: "Out", break_out: "Break", break_in: "Back" } as Row)[x.direction] ?? "Punch"} ${time(x.at)}`).join(", ")}</p>}</div></section>;
 }
 const colour = (i: number) => `var(--s${(i % 5) + 1})`;
-export const Balances = ({ list }: { list: Row[] }) => <div className="bal">{list.map((b, i) => <div key={b.id} style={{ "--c": colour(i) } as any}><b>{num(b.balance, 1)}</b><span className="small">{b.name}</span>{b.pending > 0 && <div className="small soft">{num(b.pending, 1)} waiting</div>}</div>)}</div>;
+export const Balances = ({ list }: { list: Row[] }) => <div className="bal">{[...list].sort((a, b) => Number(!(a.balance > 0)) - Number(!(b.balance > 0))).map((b, i) => <div key={b.id} style={{ "--c": colour(i) } as any}><b>{num(b.balance, 1)}</b><span className="small">{b.name}</span>{b.pending > 0 && <div className="small soft">{num(b.pending, 1)} waiting</div>}</div>)}</div>;
 
 function Employee({ d }: { d: Row }) {
   const { me } = useApp();
