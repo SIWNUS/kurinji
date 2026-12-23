@@ -154,7 +154,7 @@ class Interview(Base):
     minutes = models.PositiveIntegerField(default=45)
     mode = models.CharField(max_length=20, choices=choices("in_person", "video", "phone"), default="in_person")
     place = models.CharField(max_length=250, blank=True, help_text="Room or meeting link.")
-    panel = models.ManyToManyField("people.Employee", related_name="interviews")
+    panel: models.ManyToManyField = models.ManyToManyField("people.Employee", related_name="interviews")
     status = models.CharField(max_length=20, choices=choices("scheduled", "completed", "cancelled", "no_show"), default="scheduled")
 
     def __str__(self):

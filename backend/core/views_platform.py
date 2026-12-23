@@ -356,7 +356,7 @@ def condition_fields(r):
 
 
 class ReportCatalogue(APIView):
-    @docs("report_catalogue", "What this person can build a report on", tag="Reports", responses=list)
+    @docs("report_catalogue", "What this person can build a report on", tag="Reports", responses=dict)
     def get(self, request):
         return Response(reports.catalogue(request.user))
 
@@ -412,7 +412,7 @@ class ReportRun(APIView):
 
 
 class ImportKinds(APIView):
-    @docs("import_kinds", "What this person can import", tag="Import", responses=list)
+    @docs("import_kinds", "What this person can import", tag="Import", responses=dict)
     def get(self, request):
         kinds = imports.available(request.user)
         if not kinds:
@@ -444,7 +444,7 @@ def my_job(user, pk):
 
 
 class Imports(APIView):
-    @docs("import_list", "This person's recent imports", tag="Import", responses=list)
+    @docs("import_list", "This person's recent imports", tag="Import", responses=dict)
     def get(self, request):
         return Response([{"id": j.pk, "kind": j.kind, "filename": j.filename, "status": j.status, "at": j.created_at, "result": j.result} for j in ImportJob.objects.filter(created_by=request.user)[:30]])
 
@@ -541,7 +541,7 @@ class GuideView(APIView):
 
 
 class HelpSearch(APIView):
-    @docs("help_search", "Search help articles, guides and policies", tag="Help", responses=list)
+    @docs("help_search", "Search help articles, guides and policies", tag="Help", responses=dict)
     def get(self, request):
         from ai.rag import cite, search
 
@@ -552,7 +552,7 @@ class HelpSearch(APIView):
 
 
 class Setup(APIView):
-    @docs("setup_tasks", "First steps for this person's role", tag="Help", responses=list)
+    @docs("setup_tasks", "First steps for this person's role", tag="Help", responses=dict)
     def get(self, request):
         access = Access.of(request.user)
         role = request.GET.get("role") if request.GET.get("role") in access.roles else next((r for r in menus.ORDER if r in access.roles), "employee")

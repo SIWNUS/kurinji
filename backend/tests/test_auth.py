@@ -124,3 +124,28 @@ def test_kiosk_token_from_practice_stays_in_practice(as_role):
     assert r["token"].startswith("p.")
     assert c.get("/api/kiosk/state/", headers={"X-Kiosk-Token": r["token"]}).status_code == 200
     assert c.get("/api/kiosk/state/", headers={"X-Kiosk-Token": r["token"][2:]}).status_code == 401
+
+
+@pytest.mark.django_db(databases=["default", "practice"])
+def test_the_first_account_needs_the_setup_code_and_works_once(client):
+    from django.core.cache import cache
+
+    from core.models import User
+    from core.views_auth import first_code
+
+    cache.clear()
+    assert not User.objects.exists()
+    assert client.get("/api/auth/state/").json()["first"] is True
+    row = {"name": "Asha Owner", "email": "asha@company.example", "password": "three quiet rivers"}
+    post = lambda **kw: client.post("/api/auth/first/", {**row, **kw}, content_type="application/json")  # noqa: E731
+    assert post(code="00000000").status_code == 400
+    assert post(code=first_code(), password="short").status_code == 400
+    assert post(code=first_code(), email="nobody").status_code == 400
+    assert not User.objects.exists()
+    assert post(code=first_code()).status_code == 201
+    me = client.get("/api/me/").json()
+    assert {r["key"] for r in me["roles"]} >= {"sysadmin", "hr_head"} and "sites" in me["can"]
+    client.logout()
+    assert client.get("/api/auth/state/").json()["first"] is False
+    assert post(code=first_code(), email="second@company.example").status_code == 409
+    assert User.objects.count() == 1

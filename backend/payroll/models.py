@@ -440,7 +440,7 @@ class BenefitEnrolment(Base):
     start = models.DateField(default=timezone.localdate)
     end = models.DateField(null=True, blank=True)
     member_number = models.CharField(max_length=60, blank=True)
-    dependants = models.ManyToManyField("people.FamilyMember", blank=True)
+    dependants: models.ManyToManyField = models.ManyToManyField("people.FamilyMember", blank=True)
     detail = models.CharField(max_length=200, blank=True, help_text="Route and stop, room number, or size issued.")
 
     def __str__(self):

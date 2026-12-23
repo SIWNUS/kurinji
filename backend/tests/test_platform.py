@@ -556,3 +556,17 @@ def test_help_guides_can_be_edited(web, w, head, cast):
     assert m.read("guide/?screen=home/employee&role=employee")["purpose"] == "A new purpose"
     assert any("purpose" in str(r) for r in m.read("help/?q=new purpose"))
     assert m.read("setup-tasks/")
+
+
+def test_no_mail_leaves_while_invented_data_is_created(w, mailoutbox):
+    from core.models import User
+    from core.notify import inside_only, notify
+
+    u = w.user(None, "hr_exec", everywhere=True)
+    User.objects.filter(pk=u.pk).update(email="someone@example.com")
+    t = inside_only.set(True)
+    notify([u], "Hidden")
+    inside_only.reset(t)
+    assert not mailoutbox and Notification.objects.filter(user=u, title="Hidden").exists()
+    notify([u], "Open")
+    assert [m.subject for m in mailoutbox] == ["Open"]

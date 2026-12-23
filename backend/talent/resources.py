@@ -1,7 +1,7 @@
 from django.utils import timezone
 
 from core.errors import Problem
-from core.models import Checklist, ChecklistItem, ChecklistTemplateItem
+from core.models import Checklist, ChecklistItem, ChecklistTemplateItem, choices_of
 from core.resources import Action, F, Resource, register, simple
 
 from . import flows
@@ -149,7 +149,7 @@ class Applications(Resource):
     computed = {"score": ("Average score", "number", lambda a: average(a))}
     actions = [Action("move", "Move to a stage", move_action, "process", [F("stage", "choice", options=[s for s in m.STAGES if s[0] not in ("rejected", "hired", "offered")], required=True), F("note", "longtext")], when=lambda a: a.stage not in ("hired", "rejected")),
                Action("screen", "Record screening", screen, "process", [F("eligible", "bool", "Meets the requirements"), F("note", "longtext", required=True)], when=lambda a: a.stage in ("applied", "screening")),
-               Action("reject", "Reject", reject, "process", [F("reason", "choice", options=m.Application._meta.get_field("rejection_reason").choices, required=True), F("note", "longtext"), F("keep", "bool", "Keep in the talent pool"), F("tell", "bool", "Email the candidate")], when=lambda a: a.stage not in ("hired", "rejected"), danger=True)]
+               Action("reject", "Reject", reject, "process", [F("reason", "choice", options=choices_of(m.Application, "rejection_reason"), required=True), F("note", "longtext"), F("keep", "bool", "Keep in the talent pool"), F("tell", "bool", "Email the candidate")], when=lambda a: a.stage not in ("hired", "rejected"), danger=True)]
 
     def prepare(self, qs):
         return qs.prefetch_related("interviews__scorecards")

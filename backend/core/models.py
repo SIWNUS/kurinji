@@ -8,6 +8,11 @@ from django.utils import timezone
 from .fields import EncryptedField, Qty, choices
 
 
+def choices_of(model, field) -> list:
+    """The choices of a field of another model, so that they are written once."""
+    return list(model._meta.get_field(field).choices or [])
+
+
 class Base(models.Model):
     AUDIT = True
     RESTRICTED = False  # audit rows of restricted models are visible only to the HR head
@@ -114,8 +119,8 @@ class UserRole(Base):
     user = models.ForeignKey(User, models.CASCADE, related_name="user_roles")
     role = models.ForeignKey(Role, models.PROTECT, related_name="members")
     all_companies = models.BooleanField(default=False)
-    companies = models.ManyToManyField("org.Company", blank=True, related_name="+")
-    sites = models.ManyToManyField("org.Site", blank=True, related_name="+", help_text="Leave empty for every site of the chosen companies.")
+    companies: models.ManyToManyField = models.ManyToManyField("org.Company", blank=True, related_name="+")
+    sites: models.ManyToManyField = models.ManyToManyField("org.Site", blank=True, related_name="+", help_text="Leave empty for every site of the chosen companies.")
 
     class Meta(Base.Meta):
         unique_together = [("user", "role")]
@@ -443,7 +448,7 @@ class Checklist(Base):
 
 
 class ChecklistTemplateItem(Base):
-    kind = models.CharField(max_length=30, choices=Checklist._meta.get_field("kind").choices)
+    kind = models.CharField(max_length=30, choices=choices_of(Checklist, "kind"))
     title = models.CharField(max_length=200)
     department = models.CharField(max_length=30, choices=choices("hr", "it", "admin", "ehs", "finance", "stores", "manager", "employee", "candidate"))
     due_offset = models.IntegerField(default=0, help_text="Days after the start date.")
@@ -459,7 +464,7 @@ class ChecklistTemplateItem(Base):
 class ChecklistItem(Base):
     checklist = models.ForeignKey(Checklist, models.CASCADE, related_name="items")
     title = models.CharField(max_length=200)
-    department = models.CharField(max_length=30, choices=ChecklistTemplateItem._meta.get_field("department").choices)
+    department = models.CharField(max_length=30, choices=choices_of(ChecklistTemplateItem, "department"))
     assignee = models.ForeignKey(User, models.SET_NULL, null=True, blank=True, related_name="+")
     due = models.DateField(null=True, blank=True)
     mandatory = models.BooleanField(default=True)

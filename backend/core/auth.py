@@ -1,3 +1,4 @@
+from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework.authentication import SessionAuthentication
 
 from .errors import Problem
@@ -17,3 +18,13 @@ class SessionAuth(SessionAuthentication):
 
     def authenticate_header(self, request):
         return "Session"
+
+
+class SessionScheme(OpenApiAuthenticationExtension):
+    """Describes the sign-in cookie in the generated API reference."""
+
+    target_class = SessionAuth
+    name = "session"
+
+    def get_security_definition(self, auto_schema):
+        return {"type": "apiKey", "in": "cookie", "name": "sessionid", "description": "Sign in with /api/auth/login/. Changes also need the X-CSRFToken header with the value of the csrftoken cookie."}

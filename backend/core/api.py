@@ -227,13 +227,13 @@ def urls():
             path(f"r/{key}/", make(ListView, get=dict(operation_id=f"{op}_list", summary=f"List {low(r.label_plural)}", description=r.help, parameters=LIST_PARAMS + filters, responses=page),
                                    post=dict(operation_id=f"{op}_create", summary=f"Create {low(r.label)}", request=data, responses={201: data}))),
             path(f"r/{key}/meta/", make(MetaView, get=dict(operation_id=f"{op}_meta", summary="Fields, permissions and actions", responses=dict))),
-            path(f"r/{key}/options/", make(OptionsView, get=dict(operation_id=f"{op}_options", summary="Names for a picker", responses=list))),
+            path(f"r/{key}/options/", make(OptionsView, get=dict(operation_id=f"{op}_options", summary="Names for a picker", responses=dict))),
             path(f"r/{key}/export/", make(ExportView, get=dict(operation_id=f"{op}_export", summary="Export to Excel, CSV or PDF", parameters=[*LIST_PARAMS[2:], OpenApiParameter("format_", str, enum=["xlsx", "csv", "pdf"])], responses=bytes))),
             path(f"r/{key}/do/<slug:name>/", make(CollectionActionView, post=dict(operation_id=f"{op}_do", summary="Run a list action", description=acts, request=ActionInput, responses=dict))),
             path(f"r/{key}/<int:pk>/", make(DetailView, get=dict(operation_id=f"{op}_read", summary=f"Read {low(r.label)}", responses=data),
                                             patch=dict(operation_id=f"{op}_update", summary=f"Change {low(r.label)}", request=data, responses=data),
                                             delete=dict(operation_id=f"{op}_delete", summary=f"Delete {low(r.label)}", responses={204: None}))),
-            path(f"r/{key}/<int:pk>/history/", make(HistoryView, get=dict(operation_id=f"{op}_history", summary="Change history", responses=list))),
+            path(f"r/{key}/<int:pk>/history/", make(HistoryView, get=dict(operation_id=f"{op}_history", summary="Change history", responses=dict))),
             path(f"r/{key}/<int:pk>/do/<slug:name>/", make(ActionView, post=dict(operation_id=f"{op}_action", summary="Run an action", description=acts, request=ActionInput, responses=dict))),
         ]
     return out

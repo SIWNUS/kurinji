@@ -172,7 +172,7 @@ class Exits(Resource):
         Action("interview", "Record the exit interview", interview, "process", [F("liked", "longtext", "What did you like?"), F("improve", "longtext", "What should improve?"), F("manager", "longtext", "How was your manager?"), F("return", "choice", "Would you come back?", options=["yes", "no", "maybe"]), F("score", "int", "Overall, 1 to 5")], when=lambda c: c.status == "approved" and not c.interview_on),
         Action("ask-withdraw", "Ask to withdraw", ask_withdraw, "create", [F("reason", "longtext", required=True)], when=lambda c: c.status == "approved" and c.kind == "resignation" and not c.withdrawal_requested and not c.completed_on),
         Action("cancel", "Cancel the exit", cancel_exit, "process", [F("reason", "longtext", required=True)], when=OPEN, danger=True), Action("replace", "Request a replacement", replacement, "process", [F("justification", "longtext", required=True)], when=lambda c: c.status == "approved"),
-        Action("finish", "End employment now", finish, "process", when=lambda c: OPEN_FN(c), danger=True), Action("letters", "Issue relieving letters", letters, "process", when=lambda c: bool(c.completed_on), primary=True),
+        Action("finish", "End employment now", finish, "process", when=lambda c: Exits.OPEN(c), danger=True), Action("letters", "Issue relieving letters", letters, "process", when=lambda c: bool(c.completed_on), primary=True),
         Action("eligibility", "Set rehire eligibility", eligibility, "process", [F("eligible", "bool", "Can be rehired"), F("note")], when=lambda c: c.status == "approved"),
     ]
 
@@ -205,7 +205,6 @@ class Exits(Resource):
             raise Problem("The last day cannot be before notice was given.", "requested_last_day")
 
 
-OPEN_FN = Exits.OPEN
 
 
 def exit_approved(obj, user):

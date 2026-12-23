@@ -25,3 +25,4 @@ python_version = "3.13"
 ignore_missing_imports = true
 follow_imports = "silent"
 check_untyped_defs = false
+disable_error_code = ["annotation-unchecked"]

@@ -19,7 +19,7 @@ from .kpis import KPIS, Scope
 
 SMALL = 3  # a group smaller than this is folded into "Other", so that pay and leavers cannot be traced to a person
 
-DASHBOARDS = {}
+DASHBOARDS: dict = {}
 
 
 def dashboard(key, label, **grants):

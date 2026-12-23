@@ -63,7 +63,7 @@ class RotationPlan(Base):
     pattern = models.JSONField(default=list, help_text="Shift codes in order, one per block. OFF is a week-off.")
     block_days = models.PositiveIntegerField(default=7)
     start = models.DateField()
-    employees = models.ManyToManyField("people.Employee", blank=True)
+    employees: models.ManyToManyField = models.ManyToManyField("people.Employee", blank=True)
     active = models.BooleanField(default=True)
 
 

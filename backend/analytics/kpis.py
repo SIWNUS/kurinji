@@ -49,7 +49,7 @@ def percent(a, b):
     return round(Decimal(a or 0) * 100 / Decimal(b), 1) if b else None
 
 
-KPIS = {}
+KPIS: dict = {}
 
 
 def kpi(key, label, unit, higher, formula):

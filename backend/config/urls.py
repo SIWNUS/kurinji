@@ -18,7 +18,7 @@ def missing(request, *args, **kwargs):
 
 
 auth = [
-    path("state/", a.State.as_view()), path("login/", a.Login.as_view()), path("mfa/", a.Mfa.as_view()), path("logout/", a.Logout.as_view()), path("password/", a.Password.as_view()), path("forgot/", a.Forgot.as_view()), path("reset/", a.Reset.as_view()),
+    path("state/", a.State.as_view()), path("first/", a.First.as_view()), path("login/", a.Login.as_view()), path("mfa/", a.Mfa.as_view()), path("logout/", a.Logout.as_view()), path("password/", a.Password.as_view()), path("forgot/", a.Forgot.as_view()), path("reset/", a.Reset.as_view()),
     path("candidate-link/", a.CandidateLink.as_view()), path("candidate-link/again/", a.CandidateLinkAgain.as_view()), path("mfa/setup/", a.MfaSetup.as_view()), path("mfa/change/", a.MfaChange.as_view()), path("sessions/", a.Sessions.as_view()), path("sessions/<int:pk>/", a.SessionEnd.as_view()),
     path("oidc/start/", a.OidcStart.as_view()), path("oidc/callback/", a.OidcCallback.as_view()), path("practice/", a.Practice.as_view()), path("practice/reset/", a.PracticeReset.as_view()),
 ]

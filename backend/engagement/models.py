@@ -8,9 +8,9 @@ from core.models import Base
 class Audience(Base):
     """Who something is for. Empty lists mean everyone."""
 
-    companies = models.ManyToManyField("org.Company", blank=True, related_name="+")
-    sites = models.ManyToManyField("org.Site", blank=True, related_name="+")
-    departments = models.ManyToManyField("org.Department", blank=True, related_name="+")
+    companies: models.ManyToManyField = models.ManyToManyField("org.Company", blank=True, related_name="+")
+    sites: models.ManyToManyField = models.ManyToManyField("org.Site", blank=True, related_name="+")
+    departments: models.ManyToManyField = models.ManyToManyField("org.Department", blank=True, related_name="+")
 
     class Meta(Base.Meta):
         abstract = True

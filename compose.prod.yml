@@ -1,0 +1,80 @@
+# For real use:  cp .env.example .env, fill it in, then
+#   docker compose -f compose.prod.yml up -d --build
+# Caddy gets and renews the HTTPS certificate for DOMAIN by itself.
+name: kurinji-live
+x-backend: &backend
+  build: ./backend
+  image: kurinji-api:${VERSION:-latest}
+  restart: always
+  env_file: .env
+  environment: &env
+    DEBUG: "0"
+    HTTPS: "1"
+    POSTGRES_HOST: db
+    REDIS_URL: redis://:${REDIS_PASSWORD:?set it in .env}@redis:6379/0
+    SITE_URL: https://${DOMAIN:?set it in .env}
+    ALLOWED_HOSTS: ${DOMAIN},127.0.0.1
+    CSRF_TRUSTED_ORIGINS: https://${DOMAIN}
+    TRUSTED_PROXY_COUNT: "2"
+  volumes: [files:/data/files]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  depends_on:
+    setup: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+  logging: &log { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: always
+    environment: { POSTGRES_DB: "${POSTGRES_DB:-hrms}", POSTGRES_USER: "${POSTGRES_USER:-hrms}", POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set it in .env}" }
+    command: postgres -c shared_buffers=${PG_SHARED_BUFFERS:-1GB} -c max_connections=100
+    shm_size: 256m
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: { test: [CMD-SHELL, "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB -h 127.0.0.1"], interval: 5s, retries: 40 }
+    logging: *log
+  redis:
+    image: redis:8-alpine
+    restart: always
+    command: redis-server --requirepass ${REDIS_PASSWORD} --appendonly yes
+    environment: { REDISCLI_AUTH: "${REDIS_PASSWORD}" }
+    volumes: [redis:/data]
+    healthcheck: { test: [CMD, redis-cli, ping], interval: 5s, retries: 20 }
+    logging: *log
+  setup:
+    <<: *backend
+    command: setup
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+  api:
+    <<: *backend
+    command: web
+    healthcheck: { test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health/', timeout=4)"], interval: 15s, start_period: 30s, retries: 6 }
+  worker:
+    <<: *backend
+    command: worker
+    healthcheck: { test: [CMD-SHELL, celery -A config inspect ping -d celery@$$HOSTNAME -t 8], interval: 60s, timeout: 20s, start_period: 30s }
+  beat:
+    <<: *backend
+    command: beat
+  web:
+    build: ./frontend
+    image: kurinji-web:${VERSION:-latest}
+    restart: always
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck: { test: [CMD, wget, -qO-, "http://127.0.0.1:8080/healthz"], interval: 15s }
+    logging: *log
+  https:
+    image: caddy:2-alpine
+    restart: always
+    command: caddy reverse-proxy --from ${DOMAIN} --to web:8080
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: [caddy:/data]
+    depends_on: [web]
+    logging: *log
+
+volumes: { db: {}, redis: {}, files: {}, caddy: {} }

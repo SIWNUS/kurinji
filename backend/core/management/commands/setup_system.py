@@ -13,3 +13,8 @@ class Command(BaseCommand):
             with use_db(alias):
                 run()
             self.stdout.write(f"Set up {alias}.")
+        from core.models import User
+        from core.views_auth import first_code
+
+        if not User.objects.exists():
+            self.stdout.write(f"\nSetup code: {first_code()}\nOpen the website and type this code to create the first account or to load demo data.")

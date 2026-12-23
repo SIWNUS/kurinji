@@ -18,7 +18,7 @@ FIELDS = {
     "bill": [("vendor", "Vendor"), ("invoice_number", "Bill number"), ("expense_date", "Date"), ("amount", "Total amount")],
     "form": [("text", "Text")],
 }
-ADAPTERS = {}
+ADAPTERS: dict = {}
 
 
 def adapter(key, label, external):

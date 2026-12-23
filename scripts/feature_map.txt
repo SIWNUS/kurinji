@@ -2,7 +2,7 @@
 # T = tests/test_talent, P = test_people_time, Y = test_pay, G = test_growth, L = test_platform, C = test_ten_cases, J = test_journeys, O = test_outside, A = test_ai, U = test_auth, S = test_permissions, F = test_faces
 39 headcount-plans T:manpower_plan
 40 headcount-plans T:manpower_plan
-41 headcount-plans T:manpower_plan
+41 headcount-plans,/dashboards?key=cost N:budgets
 42 /dashboards?key=manpower,employees T:manpower_plan
 43 positions,/dashboards?key=manpower T:manpower_plan
 44 requisitions,exits T:requisition_opens
@@ -151,7 +151,7 @@
 265 overtime-requests,leave-ledger P:overtime_is_paid
 266 shifts,payslip-lines P:overtime_and_shift
 267 /roster,roster P:roster_rotation
-268 headcount-plans,/dashboards?key=attendance L:rule_overtime
+268 headcount-plans,/dashboards?key=attendance N:budgets
 276 leave-types P:leave_from_opening
 277 leave-policies P:leave_rules_differ
 278 leave-policies P:leave_rules_differ
@@ -264,8 +264,8 @@
 434 benefit-schemes,benefit-enrolments Y:benefits_from
 435 benefit-schemes,benefit-enrolments Y:benefits_from
 436 benefit-schemes,benefit-enrolments Y:benefits_from
-437 benefit-schemes,asset-allocations T:onboarding_tasks
-438 benefit-schemes Y:benefits_from
+437 asset-allocations,benefit-schemes N:equipment
+438 benefit-schemes N:dependants
 439 /dashboards?key=cost,benefit-enrolments L:dashboards_show[cost]
 453 review-cycles G:a_review_from
 454 kras G:a_review_from
@@ -281,7 +281,7 @@
 464 goals,appraisals G:a_review_from
 465 appraisals G:a_review_from
 466 appraisals G:a_review_from
-467 appraisals,movements G:a_review_from
+467 appraisals,movements N:increment_guide
 468 improvement-plans G:a_review_from
 469 appraisals G:a_review_from
 477 training-sessions G:classroom_training
@@ -296,7 +296,7 @@
 486 enrolments G:classroom_training
 487 enrolments G:an_online_course
 488 courses G:an_online_course
-489 training-sessions,headcount-plans G:classroom_training
+489 training-sessions,headcount-plans,/dashboards?key=training N:budgets
 490 enrolments G:classroom_training
 498 skills G:skills_gaps
 499 competency-requirements G:skills_gaps
@@ -309,7 +309,7 @@
 506 development-plans G:skills_gaps
 512 career-paths G:skills_gaps
 513 /job-board,jobs T:internal_jobs
-514 career-paths G:skills_gaps
+514 career-paths N:promotion_eligibility
 515 talent-reviews G:skills_gaps
 516 positions G:skills_gaps
 517 successors G:skills_gaps
@@ -378,16 +378,16 @@
 608 exits G:exit_withdrawal
 609 alumni G:exit_withdrawal
 621 settlements C:2_leaving_mid
-622 settlements J:resignation_to_final
+622 settlements Y:settlement_takes
 623 settlements C:9_the_settlement
 624 settlements C:9_the_settlement
-625 settlements J:resignation_to_final
-626 settlements J:resignation_to_final
-627 settlements J:resignation_to_final
+625 settlements Y:settlement_takes
+626 settlements Y:settlement_takes
+627 settlements Y:settlement_takes
 628 settlements C:9_the_settlement
-629 settlements C:9_the_settlement
-630 settlements J:resignation_to_final
-631 settlements J:resignation_to_final
+629 settlements Y:settlement_takes
+630 settlements Y:settlement_takes
+631 settlements Y:settlement_takes
 632 settlements C:9_the_settlement
 633 settlements C:9_the_settlement
 634 settlements C:9_the_settlement
@@ -512,3 +512,44 @@
 945 /forms,form-submissions L:custom_forms
 946 forms L:custom_forms
 947 /workflows,workflows L:a_workflow_with
+# From the build request, beyond the blueprint tables: + module | feature | what it does | screens | test | status note
++ Lifecycle | Exit clearance order | Departments clear in parallel; access ends on the last day whatever the settlement does | exits,checklists | L:rules_for_leaving
++ Lifecycle | Joining, leaving, transfer or salary change inside a pay period | Each part of the period is paid on its own terms | payslips | C:2_
++ Self-service | Employee home: My day | Punch, leave, payslip, tasks, holidays | /home/employee | E:employee punches
++ Self-service | Manager home: My team | Who is in, approvals, team goals, never pay or bank details | /home/manager | E:manager sees the team
++ Self-service | Recruiter home: Hiring pipeline | Candidates by stage and who waits too long | /home/recruiter | E:recruiter moves
++ Self-service | HR executive home: HR operations | Pending work of the assigned companies and sites | /home/hr_exec | E:HR executive adds
++ Self-service | Payroll home: Payroll status | Open runs, exceptions and government due dates | /home/payroll | E:payroll prepares
++ Self-service | HR head home: HR Command Centre | The whole group on one screen | /home/hr_head | E:HR head opens
++ Self-service | Management home | Totals and trends, no personal details | /home/management | E:management sees totals
++ Self-service | Site supervisor home | Site roster and shared phone | /home/site_supervisor | E:site supervisor
++ Self-service | System administrator home | Users, settings and connections, no pay or grievances | /home/sysadmin | E:system administrator
++ Self-service | Candidate home | Own application, offer and documents only | /home/candidate | E:candidate reads
++ Shared phone | Shared site phone by face, or code and photo | Consent, encrypted templates, deletion, unsure matches to the supervisor | /kiosk,kiosk-devices,kiosk-reviews | F:
++ Shared phone | Passive liveness check | Refuses a photo of a photo when it can tell | /kiosk | F:real_models_load | The built-in check is not certified. A certified service can be connected through the face adapter.
++ Shared phone | Offline punches | Kept on the phone, sent later, duplicates ignored | /kiosk | O:shared_phone
++ Pay rules | Approver absent, gone, or the requester | Delegation, replacement approver, and nobody approves their own request | /workflows,delegations | C:7_
++ Pay rules | Attendance corrected after the run is locked | Paid as an arrear in the next run | adjustments,payslips | C:6_
++ Pay rules | Loan recovery when net pay is too low | Takes what the limit allows and carries the rest | loan-entries | C:9_
++ Careers | Public careers site | Search, filters, job pages, form with consent, status tracking, rate limits and spam checks | /careers | O:applying_and_checks
++ Careers | Google for Jobs | JobPosting data in server-rendered pages, and a sitemap | /careers | O:job_page
++ Connectors | XML job feed | Feed that Indeed and other job sites can read | /integrations | O:job_page | Some element names could not be checked because docs.indeed.com was blocked.
++ Connectors | Indeed Job Sync | Adapter with settings, connection test, log and retry | /integrations | O:job_goes_to | needs external account
++ Connectors | LinkedIn job posting | Adapter with settings, connection test, log and retry | /integrations | O:job_goes_to | needs external account
++ Connectors | Naukri and other partner systems | Configurable REST adapter | /integrations | O:job_goes_to | needs external account
++ Connectors | Signed webhooks in and out | HMAC signature, retries and log | /integrations | O:signed_webhook
++ AI | Company and personal keys | Encrypted, never sent back to the browser, with a test button | /ai-settings,ai-keys | A:the_key_never
++ AI | Several providers behind one interface | Anthropic, OpenAI, Gemini and compatible endpoints; internal addresses blocked | /ai-settings | A:own_keys
++ AI | Works without a key | Every other part of the product runs; AI screens explain how to add a key | /ai-settings | A:without_a_key
++ AI | Personal details are removed before text is sent | ID numbers, bank details, phones and addresses | /ai-settings | A:private_details
++ AI | A person decides | AI never hires, rejects, rates, pays or ends employment | audit | A:hidden_instructions
++ AI | Monthly limits and usage by feature | Stops at the limit | /ai-settings,ai-usage | A:monthly_limit
++ Guidance | First tour, checklist, help panel and Show me | Points at real controls | / | E:every screen has help
++ Guidance | Practice mode | Separate database with invented people | / | U:practice
++ Guidance | Guides edited without code | Changes appear at once | guides | L:help_guides
++ Security | Access checked on the server for every role and endpoint | Lists, single records, changed IDs, exports, search and files | /permissions | S:
++ Security | Two-step sign-in, session list, sign-in limits, single sign-on | | /account | U:
++ Security | Encryption and masking of ID and bank numbers | Only the last four Aadhaar digits are stored | employees,bank-accounts | T:bank_and_statutory
++ Imports | Excel import for every master, employees, balances, salaries, attendance and loans | Template, mapping, dry run with row errors, no duplicates on repeat | /import | O:import
++ Imports | A company from an empty database | First account on screen, then screens and Excel only | /import,companies | J:a_company_from_an_empty
++ Guidance | First start | First account or demo data, protected by a code from the server log | /account | U:first_account

@@ -75,6 +75,22 @@ def reset_practice():
 
 
 @shared_task
+def load_demo(password):
+    """Runs as a program of its own, because it uses several processes and a worker may not start any."""
+    import os
+    import subprocess
+    import sys
+
+    from django.conf import settings
+    from django.core.cache import cache
+
+    try:
+        subprocess.run([sys.executable, "manage.py", "seed_demo", "-v0"], cwd=settings.BASE_DIR, env={**os.environ, "DEMO_PASSWORD": password}, check=True)  # noqa: S603
+    finally:
+        cache.delete("demo-loading")
+
+
+@shared_task
 def run_import(job_id, user_id, commit, practice=False):
     from . import imports
     from .db import use_db

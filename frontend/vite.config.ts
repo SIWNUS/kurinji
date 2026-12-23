@@ -8,6 +8,6 @@ export default defineConfig({
   plugins: [react()],
   server: { proxy },
   preview: { proxy },
-  build: { target: "es2022", chunkSizeWarningLimit: 700 },
+  build: { target: "es2022", assetsInlineLimit: 0, chunkSizeWarningLimit: 700 },
   test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
 });

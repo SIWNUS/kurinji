@@ -1,10 +1,10 @@
 import os
 import secrets
 
-from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from core.db import use_db
+from core.notify import inside_only
 
 
 class Command(BaseCommand):
@@ -20,8 +20,8 @@ class Command(BaseCommand):
         from seed import demo, system
 
         quiet = o["verbosity"] == 0
-        settings.EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"  # invented people must not get real mail
-        password = o["password"] or os.environ.get("DEMO_PASSWORD") or secrets.token_urlsafe(9)
+        inside_only.set(True)  # invented people must not get real mail
+        password = o["password"] or os.environ.get("DEMO_PASSWORD") or secrets.token_hex(6)
         with use_db("practice" if o["practice"] else "default"):
             system.run()
             d = demo.run(max(60, o["size"]), None if o["practice"] else password, o["practice"], (lambda x: None) if quiet else self.stdout.write, o["jobs"])

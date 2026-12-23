@@ -1,5 +1,6 @@
 import json
 import logging
+from contextvars import ContextVar
 
 from celery import shared_task
 from django.conf import settings
@@ -9,6 +10,7 @@ from .db import in_practice, on_commit
 from .models import Notification, PushSubscription, User
 
 log = logging.getLogger(__name__)
+inside_only: ContextVar[bool] = ContextVar("inside_only", default=False)  # set while invented data is created
 
 
 def notify(users, title, body="", url="", category="general", email=True):
@@ -17,7 +19,7 @@ def notify(users, title, body="", url="", category="general", email=True):
     for u in {u.pk: u for u in users if u and u.is_active}.values():
         out.append(Notification(user=u, title=title[:200], body=body, url=url[:300], category=category))
     Notification.objects.bulk_create(out)
-    if not in_practice():
+    if not in_practice() and not inside_only.get():
         ids = [n.pk for n in out]
         if ids:
             on_commit(lambda: deliver.delay(ids, email))

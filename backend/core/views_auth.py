@@ -11,9 +11,12 @@ from django.contrib.auth import authenticate, login, logout, update_session_auth
 from django.contrib.auth.password_validation import validate_password
 from django.core import signing
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.http import HttpResponseRedirect
 from django.middleware.csrf import get_token
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers as s
 from rest_framework.permissions import AllowAny
@@ -22,6 +25,7 @@ from rest_framework.views import APIView
 
 from . import audit, net
 from .auth import SessionAuth
+from .db import atomic
 from .errors import Problem
 from .middleware import client_ip
 from .models import User, UserSession
@@ -76,7 +80,68 @@ class State(Public):
         get_token(request)
         u = request.user
         return Response({"signed_in": u.is_authenticated, "product": settings.PRODUCT_NAME, "sso": bool(settings.OIDC_ISSUER and settings.OIDC_CLIENT_ID), "push_key": settings.VAPID_PUBLIC_KEY,
-                         "practice": bool(getattr(request._request, "session", {}).get("practice_user"))})
+                         "practice": bool(getattr(request._request, "session", {}).get("practice_user")), "first": not u.is_authenticated and is_new(), "loading": bool(cache.get("demo-loading"))})
+
+
+def is_new():
+    """Whether nobody can sign in yet. Once an account exists this stays false, and the answer is remembered."""
+    if cache.get("has-users"):
+        return False
+    if User.objects.exists():
+        cache.set("has-users", 1, None)
+        return False
+    return True
+
+
+def first_code():
+    """Printed in the server log, so only someone who runs the server can create the first account."""
+    return salted_hmac("first account", settings.SECRET_KEY, algorithm="sha256").hexdigest()[:8]
+
+
+class First(Public):
+    @docs("auth_first", "Create the first account of a new installation, or load demo data. Works only while there is no account", {"code": s.CharField(), "name": s.CharField(required=False), "email": s.EmailField(required=False), "password": s.CharField(required=False), "demo": s.BooleanField(required=False)})
+    def post(self, request):
+        from .models import Role, UserRole
+
+        limit(f"first-ip:{client_ip(request)}", 20)
+        if not is_new():
+            raise Problem("This installation already has accounts. Sign in instead.", code=409)
+        d = request.data
+        if not secrets.compare_digest(str(d.get("code", "")).strip().lower(), first_code()):
+            raise Problem("This is not the setup code. It is in the log of the server, in the line that starts with “Setup code”.", "code")
+        if d.get("demo"):
+            from seed.demo import ROLES
+
+            from .tasks import load_demo
+
+            if cache.add("demo-loading", 1, 1800):
+                password = secrets.token_hex(6)
+                load_demo.delay(password)
+                return Response({"password": password, "accounts": [{"username": f"demo.{k}", "role": v} for k, v in ROLES.items()]})
+            raise Problem("The demo data is already being loaded. Wait two minutes, then open this page again.", code=409)
+        name, email, password = str(d.get("name", "")).strip()[:150], str(d.get("email", "")).strip().lower(), str(d.get("password", ""))
+        if not name:
+            raise Problem("Enter your name.", "name")
+        try:
+            validate_email(email)
+        except ValidationError:
+            raise Problem("Enter a full email address, for example asha@company.example.", "email")
+        u = User(username=email, email=email, full_name=name)
+        try:
+            validate_password(password, u)
+        except ValidationError as e:
+            raise Problem(" ".join(e.messages), "password")
+        with atomic():
+            Role.objects.select_for_update().get(key="sysadmin")  # one at a time
+            if User.objects.exists():
+                raise Problem("This installation already has accounts. Sign in instead.", code=409)
+            u.set_password(password)
+            u.save()
+            for key in ("sysadmin", "hr_head"):
+                UserRole.objects.create(user=u, role=Role.objects.get(key=key), all_companies=True)
+        cache.set("has-users", 1, None)
+        start_session(request, u)
+        return Response({"signed_in": True}, status=201)
 
 
 class Login(Public):
@@ -271,7 +336,7 @@ class MfaChange(APIView):
 
 
 class Sessions(APIView):
-    @docs("auth_sessions", "Where you are signed in", responses=list)
+    @docs("auth_sessions", "Where you are signed in", responses=dict)
     def get(self, request):
         here = request.session.session_key
         return Response([{"id": x.pk, "ip": x.ip, "agent": x.agent, "started": x.created_at, "last_seen": x.last_seen, "current": x.session_key == here}

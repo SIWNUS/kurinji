@@ -1,0 +1,62 @@
+# For trying the product on one computer:  docker compose up
+# Then open http://localhost:8080. The setup code is printed by the "setup" service.
+# The passwords here are for a computer that nobody else can reach. Use compose.prod.yml for real records.
+name: kurinji
+x-backend: &backend
+  build: ./backend
+  image: kurinji-api
+  restart: unless-stopped
+  environment: &env
+    SECRET_KEY: local-only-key-for-a-computer-nobody-else-can-reach
+    FIELD_ENCRYPTION_KEYS: bG9jYWwtb25seS1rZXktZG8tbm90LXVzZS1vbmxpbmU=
+    POSTGRES_HOST: db
+    POSTGRES_USER: hrms
+    POSTGRES_PASSWORD: hrms
+    REDIS_URL: redis://redis:6379/0
+    SITE_URL: http://localhost:8080
+    CSRF_TRUSTED_ORIGINS: http://localhost:8080
+    TRUSTED_PROXY_COUNT: "1"
+    DEMO_DATA: ${DEMO_DATA:-0}
+    DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+  volumes: [files:/data/files]
+  depends_on:
+    setup: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment: { POSTGRES_DB: hrms, POSTGRES_USER: hrms, POSTGRES_PASSWORD: hrms }
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: { test: [CMD-SHELL, pg_isready -U hrms -d hrms -h 127.0.0.1], interval: 3s, retries: 40 }
+  redis:
+    image: redis:8-alpine
+    healthcheck: { test: [CMD, redis-cli, ping], interval: 3s, retries: 20 }
+  setup:
+    <<: *backend
+    command: setup
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+  api:
+    <<: *backend
+    command: web
+    healthcheck: { test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health/', timeout=4)"], interval: 10s, start_period: 20s, retries: 6 }
+  worker:
+    <<: *backend
+    command: worker
+    healthcheck: { test: [CMD-SHELL, celery -A config inspect ping -d celery@$$HOSTNAME -t 8], interval: 60s, timeout: 20s, start_period: 30s }
+  beat:
+    <<: *backend
+    command: beat
+  web:
+    build: ./frontend
+    image: kurinji-web
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck: { test: [CMD, wget, -qO-, "http://127.0.0.1:8080/healthz"], interval: 15s }
+
+volumes: { db: {}, files: {} }
