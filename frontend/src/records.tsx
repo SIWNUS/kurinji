@@ -8,7 +8,7 @@ import { Icon } from "./icons";
 import { Button, Card, Confirm, Dialog, Empty, Head, IconButton, Loading, Markdown, Menu, Problem, Show, Status, Tabs, Tag } from "./ui";
 
 export type Action = { name: string; label: string; fields: Field[]; danger?: boolean; help?: string; primary?: boolean };
-export type Meta = { key: string; module: string; label: string; label_plural: string; help: string; can: Record<string, boolean>; fields: Field[]; list: string[]; filters: string[]; search: boolean; workflow: string | null; date_field: string; own_only: boolean; emp_field: string; actions: Action[]; children: { key: string; field: string; label: string }[] };
+export type Meta = { key: string; module: string; label: string; label_plural: string; help: string; can: Record<string, boolean>; fields: Field[]; list: string[]; filters: string[]; search: boolean; workflow: string | null; date_field: string; own_only: boolean; emp_field: string; actions: Action[]; row_actions: Action[]; children: { key: string; field: string; label: string }[] };
 export const useMeta = (key: string | null) => useGet<Meta>(key && `r/${key}/meta/`);
 
 /** Records with a screen of their own open there. */

@@ -1,5 +1,5 @@
 #!/bin/sh
-# One image, four jobs: setup (tables and first data), web, worker, beat.
+# One image, five jobs: setup (tables and first data), web, worker, beat, cameras.
 set -e
 case "$1" in
   setup)
@@ -22,6 +22,11 @@ PY
     echo "Ready." ;;
   web) exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers "${WEB_WORKERS:-3}" --threads "${WEB_THREADS:-4}" --timeout 120 --worker-tmp-dir /dev/shm --access-logfile - ;;
   worker) exec celery -A config worker --loglevel INFO --concurrency "${WORKER_PROCESSES:-2}" ;;
+  cameras)
+    n="${CAMERA_PROCESSES:-1}"
+    if [ "$n" = 1 ]; then exec python manage.py watch_cameras; fi
+    # If one of them stops, all stop and the container starts again as a whole.
+    exec bash -c 'trap "kill \$(jobs -p) 2>/dev/null; wait; exit 0" TERM INT; for i in $(seq "$1"); do python manage.py watch_cameras --part "$i/$1" & done; wait -n; kill $(jobs -p) 2>/dev/null; wait; exit 1' cameras "$n" ;;
   beat) exec celery -A config beat --loglevel INFO --schedule /tmp/celerybeat-schedule ;;
   *) exec "$@" ;;
 esac

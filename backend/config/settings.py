@@ -143,6 +143,7 @@ OIDC_CLIENT_SECRET = env("OIDC_CLIENT_SECRET", "")
 
 AI_ALLOW_PRIVATE_ENDPOINTS = flag("AI_ALLOW_PRIVATE_ENDPOINTS", False)
 INTEGRATIONS_ALLOW_PRIVATE = flag("INTEGRATIONS_ALLOW_PRIVATE", False)
+CAMERAS_ALLOW_LOCAL = flag("CAMERAS_ALLOW_LOCAL", False)  # a camera stream served by this same computer, for trying it out
 FACE_ADAPTER = env("FACE_ADAPTER", "dlib")
 FACE_MODEL_DIR = env("FACE_MODEL_DIR", str(BASE_DIR / "models_onnx"))
 

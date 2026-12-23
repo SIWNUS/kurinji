@@ -1,3 +1,4 @@
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from core.fields import EncryptedField, Qty, choices
@@ -99,8 +100,8 @@ class Punch(models.Model):
     AUDIT = False
     employee = models.ForeignKey("people.Employee", models.CASCADE, related_name="punches")
     at = models.DateTimeField(db_index=True)
-    direction = models.CharField(max_length=10, choices=[("in", "In"), ("out", "Out"), ("break_out", "Break start"), ("break_in", "Break end"), ("auto", "Automatic")], default="auto")
-    source = models.CharField(max_length=20, choices=choices("web", "mobile", "kiosk", "biometric", "import", "regularisation"))
+    direction = models.CharField(max_length=10, choices=[("in", "In"), ("out", "Out"), ("break_out", "Break start"), ("break_in", "Break end"), ("auto", "Automatic"), ("seen", "Seen by a camera")], default="auto")
+    source = models.CharField(max_length=20, choices=choices("web", "mobile", "kiosk", "camera", "biometric", "import", "regularisation"))
     site = models.ForeignKey("org.Site", models.SET_NULL, null=True, blank=True)
     client_id = models.CharField(max_length=80, unique=True, null=True, blank=True, help_text="Set by the device, so a repeated sync is ignored.")
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
@@ -313,19 +314,45 @@ class KioskDevice(Base):
     active = models.BooleanField(default=True)
 
 
+class Camera(Base):
+    """A network camera at a gate. The program behind `manage.py watch_cameras` reads its RTSP stream."""
+
+    name = models.CharField(max_length=100)
+    site = models.ForeignKey("org.Site", models.CASCADE)
+    address = models.CharField(max_length=300, help_text="For example rtsp://192.168.1.20:554/stream1. The camera's manual gives the last part.")
+    username = models.CharField("user name", max_length=100, blank=True)
+    password = EncryptedField(blank=True, default="")
+    direction = models.CharField(max_length=10, choices=[("in", "People coming in"), ("out", "People going out"), ("seen", "Both ways")], default="seen", help_text="With one camera for both ways, the first time a person is seen counts as in and the last as out.")
+    gap_minutes = models.PositiveSmallIntegerField("minutes between records", default=10, validators=[MinValueValidator(1), MaxValueValidator(240)], help_text="The same person is recorded again only after this many minutes.")
+    active = models.BooleanField("in use", default=True)
+    status = models.CharField(max_length=10, choices=[("waiting", "Not started"), ("online", "Watching"), ("offline", "No picture")], default="waiting", editable=False)
+    last_seen = models.DateTimeField(null=True, blank=True, editable=False)
+    last_error = models.CharField(max_length=200, blank=True, editable=False)
+    lost_at = models.DateTimeField(null=True, blank=True, editable=False)
+    told_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        ordering = ["site", "name"]
+
+    def __str__(self):
+        return self.name
+
+
 class FaceTemplate(Base):
     employee = models.OneToOneField("people.Employee", models.CASCADE, related_name="face")
     adapter = models.CharField(max_length=30)
     data = EncryptedField()
     consent_at = models.DateTimeField()
     consent_text = models.TextField()
+    cameras = models.BooleanField(default=False, help_text="The worker also agreed to be recognised by the cameras at the gate.")
     consent_witness = models.ForeignKey("core.User", models.SET_NULL, null=True, related_name="+")
 
 
 class KioskReview(Base):
     """An uncertain match, waiting for the supervisor to decide."""
 
-    device = models.ForeignKey(KioskDevice, models.CASCADE)
+    device = models.ForeignKey(KioskDevice, models.CASCADE, null=True, blank=True)
+    camera = models.ForeignKey(Camera, models.CASCADE, null=True, blank=True)
     site = models.ForeignKey("org.Site", models.CASCADE)
     at = models.DateTimeField()
     client_id = models.CharField(max_length=80, unique=True)

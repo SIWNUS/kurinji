@@ -17,16 +17,22 @@ from core.models import Setting
 from people.models import Employee
 
 from . import engine, faces
-from .models import FaceTemplate, KioskDevice, KioskReview, Punch
+from .models import Camera, FaceTemplate, KioskDevice, KioskReview, Punch
 
 CONSENT = ("I agree that my employer may store a mathematical template of my face and use it only to record my attendance at work. I can say no and use my worker code with a photo instead. "
            "I can ask for my face data to be deleted at any time, and it is deleted when I leave.")
+CAMERAS = "I also agree that the cameras at the gate of my workplace compare the faces they see with my template, to record when I come and go. "
 MAX_AGE = datetime.timedelta(days=14)
 
 
-def consent_text():
+def consent_text(site=None):
     s = Setting.objects.filter(key="face-consent").first()
-    return s.value.get("text", CONSENT) if s else CONSENT
+    text = s.value.get("text", CONSENT) if s else CONSENT
+    return f"{text} {CAMERAS}".strip() if has_cameras(site) else text
+
+
+def has_cameras(site):
+    return bool(site) and Camera.objects.filter(site=site, active=True).exists()
 
 
 def digest(token):
@@ -101,12 +107,12 @@ def enrol(d, code, images, agreed, witness):
         if a.compare(vectors[0], json.loads(t.data)) >= faces.MATCH:
             raise Problem(f"This face is already registered for {t.employee.code}.", "code", 409)
     mean = [sum(x) / len(vectors) for x in zip(*vectors)]
-    FaceTemplate.objects.update_or_create(employee=e, defaults=dict(adapter=a.name, data=faces.pack(mean), consent_at=timezone.now(), consent_text=consent_text(), consent_witness=witness, created_by=witness))
+    FaceTemplate.objects.update_or_create(employee=e, defaults=dict(adapter=a.name, data=faces.pack(mean), consent_at=timezone.now(), consent_text=consent_text(d.site), cameras=has_cameras(d.site), consent_witness=witness, created_by=witness))
     return e
 
 
-def accept(e, at, direction, client_id, d, user, score=None, photo=None, verified=None):
-    p, made = Punch.objects.get_or_create(client_id=client_id, defaults=dict(employee=e, at=at, direction=direction, source="kiosk", site=d.site, match_score=score, verified_by=verified, latitude=d.site.latitude, longitude=d.site.longitude))
+def accept(e, at, direction, client_id, site, user, score=None, photo=None, verified=None, source="kiosk"):
+    p, made = Punch.objects.get_or_create(client_id=client_id, defaults=dict(employee=e, at=at, direction=direction, source=source, site=site, match_score=score, verified_by=verified, latitude=site.latitude, longitude=site.longitude))
     if made:
         if photo:
             Punch.objects.filter(pk=p.pk).update(photo=save_photo(photo, f"{e.code}.{shape(photo)}", user, "punches", p.pk, e))
@@ -151,7 +157,7 @@ def punch(d, item):
             reason = f"No worker here has the code {code}"
     with atomic():
         if t and not reason:
-            p, _ = accept(t.employee, at, direction, cid, d, user, round(score, 4), data)
+            p, _ = accept(t.employee, at, direction, cid, d.site, user, round(score, 4), data)
             return {"id": item["id"], "result": "recorded", "name": t.employee.name, "code": t.employee.code, "at": p.at}
         r = KioskReview.objects.create(device=d, site=d.site, at=at, client_id=cid, direction=direction, claimed_code=code, suggestion=guess, score=round(score, 4) if score is not None else None, reason=reason[:120], created_by=user)
         r.photo = save_photo(data, f"review.{shape(data)}", user, "kiosk-reviews", r.pk, None)
@@ -166,7 +172,7 @@ def accept_review(r, employee, user):
         raise Problem("This person does not work at this site.", "employee")
     with atomic():
         photo = r.photo.file.open("rb").read() if r.photo else None
-        accept(employee, r.at, r.direction, r.client_id, r.device, user, r.score, photo, verified=user)
+        accept(employee, r.at, r.direction, r.client_id, r.site, user, r.score, photo, verified=user, source="camera" if r.camera_id else "kiosk")
         r.status, r.employee, r.decided_by = "accepted", employee, user
         r.save()
 

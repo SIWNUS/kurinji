@@ -12,6 +12,7 @@ from functools import lru_cache
 from django.conf import settings
 
 MATCH, UNSURE, MARGIN, LIVE = 0.92, 0.88, 0.02, 0.75
+CLEAR = 0.3  # below this the detector often means a badge, a logo or a pattern, not a face
 
 
 class FaceProblem(Exception):
@@ -28,6 +29,10 @@ class Adapter:
     def live(self, image):
         """How likely it is that this is a person and not a photograph of one, from 0 to 1. None when it cannot tell."""
         return None
+
+    def everyone(self, image, smallest):
+        """Every face at least this many pixels wide, as (box, numbers, liveness). For cameras, where several people pass at once."""
+        raise NotImplementedError
 
     def compare(self, a, b):
         """Closeness from 0 to 1. The same person is usually above MATCH."""
@@ -58,7 +63,8 @@ class Dlib(Adapter):
 
     def find(self, image):
         detect, _, _ = self.models()
-        boxes = detect(image, 1)
+        boxes, scores, _ = detect.run(image, 1, 0.0)
+        boxes = [b for b, x in zip(boxes, scores) if x >= CLEAR]
         if not boxes:
             raise FaceProblem("No face was found. Move closer and face the light.")
         if len(boxes) > 1:
@@ -73,6 +79,22 @@ class Dlib(Adapter):
         if box.width() < 80:
             raise FaceProblem("The face is too small. Move closer.")
         return [round(float(x), 6) for x in net.compute_face_descriptor(image, shape(image, box), 1)]
+
+    def everyone(self, image, smallest):
+        import dlib
+        import numpy as np
+
+        detect, shape, net = self.models()
+        image = np.ascontiguousarray(image)
+        out = []
+        boxes, scores, _ = detect.run(image, 0, 0.0)
+        for b, x in zip(boxes, scores):
+            if x < CLEAR or b.width() < smallest:
+                continue
+            vector = [round(float(x), 6) for x in net.compute_face_descriptor(image, shape(image, b), 1)]
+            box = b.intersect(dlib.rectangle(0, 0, image.shape[1] - 1, image.shape[0] - 1))
+            out.append(((box.left(), box.top(), box.right(), box.bottom()), vector, liveness(image, b)))
+        return out
 
     def compare(self, a, b):
         import numpy as np
@@ -129,6 +151,9 @@ class Fake(Adapter):
     def live(self, image):
         return 0.1 if b":photo" in bytes(image) else 0.99
 
+    def everyone(self, image, smallest):
+        return [((i * 100, 0, i * 100 + 90, 90), self.embed(x), self.live(x)) for i, x in enumerate(image.split(b"|")) if x.startswith(b"face:")]
+
     def compare(self, a, b):
         same = sum(x == y for x, y in zip(a, b)) / 8
         return 0.99 if same == 1 else 0.9 if same >= 0.8 else 0.3
@@ -151,28 +176,34 @@ def pack(vector):
     return json.dumps(vector)
 
 
+def best_match(probe, alive, known, alone=False):
+    """Compares one face with [(numbers, item)]. Returns (item or None, score, reason). An empty reason means it is certain."""
+    a = adapter()
+    scored = sorted(((a.compare(probe, v), i) for i, (v, _) in enumerate(known)), reverse=True)
+    if not scored:
+        return None, None, "No registered face to compare with"
+    best, item = scored[0][0], known[scored[0][1]][1]
+    if alive is not None and alive < LIVE:
+        return item if best >= UNSURE else None, best, "This may be a photograph of a person"
+    if best < UNSURE:
+        return None, best, "The face does not match anyone"
+    if best < MATCH:
+        return item, best, "The match is not certain"
+    if not alone and len(scored) > 1 and best - scored[1][0] < MARGIN:
+        return item, best, "Two people look alike"
+    return item, best, ""
+
+
 def identify(data, templates, claimed=None):
-    """Returns (template or None, score, reason). An empty reason means it is certain."""
+    """Returns (template or None, score, reason) for a picture with one face."""
     a = adapter()
     try:
         image = picture(data)
         probe = a.embed(image)
     except FaceProblem as e:
         return None, None, str(e)
-    alive = a.live(image)
-    scored = sorted(((a.compare(probe, json.loads(t.data)), t.pk, t) for t in templates if t.adapter == a.name), key=lambda x: -x[0])
-    if not scored:
-        return None, None, "No registered face to compare with"
-    best = scored[0]
-    if alive is not None and alive < LIVE:
-        return best[2] if best[0] >= UNSURE else None, best[0], "This may be a photograph of a person"
-    if best[0] < UNSURE:
-        return None, best[0], "The face does not match anyone"
-    if best[0] < MATCH:
-        return best[2], best[0], "The match is not certain"
-    if claimed is None and len(scored) > 1 and best[0] - scored[1][0] < MARGIN:
-        return best[2], best[0], "Two people look alike"
-    return best[2], best[0], ""
+    known = [(json.loads(t.data), t) for t in templates if t.adapter == a.name]
+    return best_match(probe, a.live(image), known, claimed is not None)
 
 
 def decode(b64):

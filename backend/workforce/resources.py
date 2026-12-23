@@ -1,5 +1,6 @@
 import datetime
 from decimal import Decimal
+from urllib.parse import urlsplit
 
 from django.db.models import Q, Sum
 from django.utils import timezone
@@ -400,6 +401,42 @@ def remove_face(obj, user, data):
 simple("face-templates", m.FaceTemplate, "attendance", {"employee": "own:vp", "hr_exec": "scope:vp", "hr_head": "all:vp", "site_supervisor": "site:vp"}, emp_path="employee", exclude=("data",), label="Face registration", creatable=False, editable=False, deletable=False, filters=("employee",), search=("employee__search",), list_fields=("employee", "adapter", "consent_at", "consent_witness"),
        actions=[Action("remove", "Delete face data", remove_face, "process", danger=True)])
 simple("kiosk-devices", m.KioskDevice, "attendance", {"site_supervisor": "site:vu", "hr_exec": "scope:vu", "hr_head": "all:vud", "sysadmin": "all:vud"}, exclude=("token_hash",), site_path="site", company_path="site__company", label="Shared phone", creatable=False, list_fields=("name", "site", "activated_by", "last_seen", "active"))
+
+
+def test_camera(obj, user, data):
+    from .cameras import test
+
+    return test(obj)
+
+
+def set_camera_password(obj, user, data):
+    obj.password = data["password"]
+    obj.save()
+    return "Saved. Now test the camera."
+
+
+@register
+class Cameras(Resource):
+    key, module, model = "cameras", "attendance", m.Camera
+    label = "Camera"
+    help = "Network cameras that record attendance by face. Only workers who agreed are recognised."
+    grants = {"site_supervisor": "site:vp", "hr_exec": "scope:vp", "hr_head": "all:vcudp", "sysadmin": "all:vcudp"}
+    site_path, company_path = "site", "site__company"
+    list_fields, filters, search = ("name", "site", "direction", "status", "last_seen", "last_error", "active"), ("site", "status", "active"), ("name", "site__name")
+    exclude = ("password", "told_at", "lost_at")
+    computed = {"has_password": ("Password saved", "bool", lambda c: bool(c.password))}
+    actions = [Action("test", "Test the camera", test_camera, "process", primary=True),
+               Action("password", "Change the password", set_camera_password, "update", [F("password", "secret", required=True, help="Stored encrypted and never shown again.")])]
+
+    def clean(self, obj, user, created):
+        from .cameras import tidy
+
+        sent = bool(obj.address and "@" in obj.address)
+        tidy(obj)
+        if not created and not sent:
+            old = m.Camera.objects.get(pk=obj.pk)
+            if obj.password and urlsplit(old.address).netloc != urlsplit(obj.address).netloc:
+                obj.password = ""  # a saved password must not be sent to a different machine
 
 
 def decide_review(accept):

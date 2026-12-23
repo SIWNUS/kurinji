@@ -71,8 +71,27 @@ def drop_duplicates(punches, window):
     return out
 
 
+def settle_seen(punches):
+    """A camera only saw somebody pass. That can open or close the day, but it is never a break and never overrides a real punch."""
+    if not any(d == "seen" for _, d in punches):
+        return punches
+    out, end = [], len(punches) - 1
+    for i, (t, d) in enumerate(punches):
+        if d != "seen":
+            out.append((t, d))
+        elif i == 0:
+            if end == 0 or punches[1][1] != "in":
+                out.append((t, "in"))
+        elif i == end and not (out and out[-1][1] == "out"):
+            out.append((t, "out"))
+    if any(d == "auto" for _, d in out):
+        out = [(t, "auto") for t, _ in out]
+    return out
+
+
 def work_span(punches):
     """First in, last out, and time spent out in between."""
+    punches = settle_seen(punches)
     if not punches:
         return None, None, 0, ""
     directed = [p for p in punches if p[1] != "auto"]

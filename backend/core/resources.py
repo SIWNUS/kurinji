@@ -304,6 +304,7 @@ class Resource:
             "ordering": list(self.ordering or self.model._meta.ordering), "workflow": self.workflow, "date_field": self.date_field,
             "own_only": not access.beyond_own(self, "create"), "emp_field": self.emp_path if self.emp_path in self.fields else "",
             "actions": [a.meta() for a in self.all_actions if a.collection and access.can(self, a.perm)],
+            "row_actions": [a.meta() for a in self.all_actions if not a.collection and access.can(self, a.perm)],
             "children": [{"key": k, "field": f, "label": REGISTRY[k].label_plural} for k, f in self.children if k in REGISTRY and access.can(k)],
             "natural_key": list(self.natural_key),
         }

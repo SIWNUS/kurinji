@@ -1,4 +1,5 @@
 """Punching, the attendance month, leave preview, roster grid, team calendar and the shared phone."""
+import base64
 import datetime
 import json
 import math
@@ -20,7 +21,7 @@ from core.errors import Problem
 from core.resources import REGISTRY
 from core.views_auth import docs, limit
 
-from . import engine, kiosk, leave
+from . import cameras, engine, kiosk, leave
 from . import models as m
 
 
@@ -52,6 +53,7 @@ def today_card(e):
     load = engine.Loader([e.pk], today - DAY, today + DAY)
     day = today if load.boundary(e, today) <= now else today - DAY
     d, p, _ = load.day_input(e, day)
+    d.punches = engine.settle_seen(d.punches)
     last = d.punches[-1] if d.punches else None
     inside = len([x for x in d.punches if x[1] in ("in", "auto")]) % 2 == 1 if all(x[1] == "auto" for x in d.punches) else bool(last and last[1] in ("in", "break_in"))
     r = engine.calculate_day(d, p)
@@ -238,6 +240,22 @@ class Kiosk(APIView):
         return kiosk.device(request.headers.get("X-Kiosk-Token", ""))
 
 
+class CameraLive(APIView):
+    @docs("camera_live", "The live picture of a camera and the last people it recorded", tag="Cameras")
+    def get(self, request, pk):
+        access, r = Access.of(request.user), REGISTRY["cameras"]
+        cam = access.filter(r).filter(pk=pk).select_related("site").first() if access.can(r, "view") else None
+        if not cam:
+            raise Http404
+        out = {"status": cam.status, "error": cam.last_error, "last_seen": cam.last_seen, **cameras.overview(cam)}
+        if request.GET.get("picture") == "1" and access.can(r, "process"):
+            if cameras.ask_for_picture(cam):
+                cameras.note_viewing(cam)
+            p = cameras.picture(cam)
+            out["picture"] = {"image": "data:image/jpeg;base64," + base64.b64encode(p["image"]).decode(), "at": p["at"], "names": p["names"]} if p else None
+        return Response(out)
+
+
 class KioskActivate(APIView):
     @docs("kiosk_activate", "Sign this phone in to one site", {"site": s.IntegerField(), "name": s.CharField(required=False)}, tag="Shared phone")
     def post(self, request):
@@ -249,7 +267,7 @@ class KioskState(Kiosk):
     @docs("kiosk_state", "The site, today's numbers and the consent text", tag="Shared phone")
     def get(self, request):
         d = self.device(request)
-        return Response({"site": str(d.site), "name": d.name, "supervisor": d.activated_by.full_name, "consent": kiosk.consent_text(), **kiosk.summary(d.site)})
+        return Response({"site": str(d.site), "name": d.name, "supervisor": d.activated_by.full_name, "consent": kiosk.consent_text(d.site), **kiosk.summary(d.site)})
 
 
 class KioskEnrol(Kiosk):
