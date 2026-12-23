@@ -25,7 +25,7 @@ if not SECRET_KEY:
     SECRET_KEY = "development-only-key-never-use-in-production-000000"
 
 # Field encryption keys, comma separated, newest first. Older keys still decrypt, which allows rotation.
-FIELD_ENCRYPTION_KEYS = [k for k in env("FIELD_ENCRYPTION_KEYS", "").split(",") if k]
+FIELD_ENCRYPTION_KEYS = [k.strip().replace("+", "-").replace("/", "_") for k in env("FIELD_ENCRYPTION_KEYS", "").split(",") if k.strip()]  # both ways of writing base64
 if not FIELD_ENCRYPTION_KEYS:
     if not DEBUG:
         raise ImproperlyConfigured("Set FIELD_ENCRYPTION_KEYS (see .env.example).")

@@ -7,7 +7,7 @@ case "$1" in
 import os
 import psycopg
 name = os.environ.get("POSTGRES_PRACTICE_DB", "hrms_practice")
-with psycopg.connect(host=os.environ.get("POSTGRES_HOST", "db"), port=os.environ.get("POSTGRES_PORT", "5432"), user=os.environ["POSTGRES_USER"],
+with psycopg.connect(host=os.environ.get("POSTGRES_HOST", "db"), port=os.environ.get("POSTGRES_PORT", "5432"), user=os.environ.get("POSTGRES_USER", "hrms"),
                      password=os.environ["POSTGRES_PASSWORD"], dbname=os.environ.get("POSTGRES_DB", "hrms"), autocommit=True) as c:
     if not c.execute("SELECT 1 FROM pg_database WHERE datname = %s", [name]).fetchone():
         c.execute(psycopg.sql.SQL("CREATE DATABASE {}").format(psycopg.sql.Identifier(name)))
