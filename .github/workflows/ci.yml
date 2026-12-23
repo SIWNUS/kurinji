@@ -61,6 +61,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }  # the search for secrets reads the history
       - uses: actions/setup-python@v6
         with: { python-version: "3.13" }
       # Ignored: a crash in Pillow's ImageMath, which this product never calls. No fixed version exists yet.

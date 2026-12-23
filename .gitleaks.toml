@@ -1,0 +1,7 @@
+# The standard rules, with one exception.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "The placeholder in compose.yml, for trying the product on one computer. It reads: local-only-key-do-not-use-online"
+regexes = ['''^bG9jYWwtb25seS1rZXktZG8tbm90LXVzZS1vbmxpbmU=$''']

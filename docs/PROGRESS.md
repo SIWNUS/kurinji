@@ -6,7 +6,7 @@ Read this and `FEATURES.csv` first when continuing.
 All 32 modules, shared services, AI, careers site, connectors, shared phone, gate cameras (RTSP), demo data, containers, backup and restore, CI and documents. Every row of `FEATURES.csv` is done with a passing test, or finished and waiting for an outside account.
 
 ## Open
-- Push to a public GitHub repository `hrms-platform` (the owner asked for public). Before that, the owner should choose a licence; CI has not run on GitHub yet.
+- The code is public at <https://github.com/SIWNUS/kurinji>. The owner has not chosen a licence yet.
 - Items in `NEEDS_FROM_OWNER.md`, above all the check by a payroll professional.
 
 ## Run
