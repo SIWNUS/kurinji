@@ -27,16 +27,17 @@ def daily(day=None):
 
     from analytics import kpis
     from people import services as people
+    from talent import joining
     from talent.flows import expire_offers
     from workforce import daily as attendance
     from workforce import leave
 
-    from . import automation, privacy, reports
+    from . import automation, forms, privacy, reports
 
     today = datetime.date.fromisoformat(day) if day else timezone.localdate(timezone=timezone.get_fixed_timezone(330))
     return steps([
         ("future-dated changes", lambda: people.refresh_all(today)), ("attendance", lambda: attendance.run(today)), ("leave credits", lambda: leave.accrue(today)), ("leave expiry", lambda: leave.expire(today)),
-        ("offers", lambda: expire_offers(today)), ("automation", lambda: automation.scan(today)), ("reports", lambda: reports.send_due(today)), ("KPIs", lambda: kpis.snapshot(today)), ("retention", lambda: privacy.run_all(today))])
+        ("offers", lambda: expire_offers(today)), ("confirmations", lambda: people.confirm_due(today)), ("unsigned letters", lambda: people.remind_unsigned(today)), ("forms owed", lambda: forms.remind(today)), ("new staff", lambda: joining.run(today)), ("automation", lambda: automation.scan(today)), ("reports", lambda: reports.send_due(today)), ("KPIs", lambda: kpis.snapshot(today)), ("retention", lambda: privacy.run_all(today))])
 
 
 @shared_task
@@ -72,6 +73,14 @@ def check_links():
 
     with acting(source="schedule"):
         return run_due()
+
+
+@shared_task
+def close_exams():
+    from talent.exams import sweep
+
+    with acting(source="schedule"):
+        return sweep()
 
 
 @shared_task

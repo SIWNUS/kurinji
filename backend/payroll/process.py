@@ -136,7 +136,7 @@ def compliance_liability(run):
     groups = {"pf": ("Provident fund return and payment", ["PF", "PF_ER", "EPS_ER", "EDLI_ER", "PF_ADMIN"], 15), "esi": ("ESI contribution", ["ESI", "ESI_ER"], 15),
               "tds": ("Tax deducted from salaries", ["TDS"], 7), "pt": ("Professional tax", ["PT"], 20), "lwf": ("Labour welfare fund", ["LWF", "LWF_ER"], 15)}
     sums = dict(PayslipLine.objects.filter(payslip__run=run).values_list("code").annotate(a=Sum("amount")))
-    due_rule = Rules().find("due.days", run.end) or {}
+    due_rule = Rules(run.company).find("due.days", run.end) or {}
     month = add_months(run.end.replace(day=1), 1)
     for law, (name, codes, day) in groups.items():
         amount = sum((sums.get(c) or ZERO for c in codes), ZERO)
@@ -331,7 +331,7 @@ def calculate_settlement(settlement, user=None):
     if not case.last_day:
         raise Problem("Confirm the last working day first.", "last_day")
     last = case.last_day
-    rules = Rules()
+    rules = Rules(e.company)
     lines = []
 
     def add(code, name, amount, why, ref=None):
@@ -531,7 +531,7 @@ def bonus_register(company, year, percent=None):
     from core.dates import tax_year_bounds
 
     a, b = tax_year_bounds(year)
-    rule = Rules().get("bonus", min(b, timezone.localdate()))
+    rule = Rules(company).get("bonus", min(b, timezone.localdate()))
     flags = set(engine.SalaryComponent.objects.filter(bonus_wage=True).values_list("code", flat=True))
     people = defaultdict(lambda: [ZERO, ZERO, ZERO, None])
     for s in Payslip.objects.filter(company=company, end__range=(a, b), run__status__in=LOCKED).select_related("employee").prefetch_related("lines"):
@@ -558,7 +558,7 @@ def tax_certificate(employee, year):
     slips = list(Payslip.objects.filter(employee=employee, end__range=(a, b), run__status__in=LOCKED).prefetch_related("lines").order_by("end"))
     if not slips:
         raise Problem(f"There is no locked payslip for {year}.")
-    form = (Rules().find("forms", b) or {}).get("certificate", "Form 16")
+    form = (Rules(employee.company).find("forms", b) or {}).get("certificate", "Form 16")
     months = [[f"{s.end:%b %Y}", s.gross, s.taxable, by_code(s)["PF"], by_code(s)["PT"], s.tds] for s in slips]
     return {"form": form, "year": year, "months": months, "gross": sum(s.gross for s in slips), "taxable": sum(s.taxable for s in slips), "tds": sum(s.tds for s in slips), "last": slips[-1].data.get("tax", {})}
 
@@ -570,5 +570,5 @@ def quarter_return(company, year, quarter):
     b = add_months(a, 3) - DAY
     rows = [[s.employee.code, s.employee.pan or "PANNOTAVBL", s.employee.name, f"{s.end:%b %Y}", s.run.pay_date, s.taxable, s.tds] for s in
             Payslip.objects.filter(company=company, end__range=(a, b), run__status__in=LOCKED, tds__gt=0).select_related("employee", "run").order_by("end", "employee__code")]
-    form = (Rules().find("forms", b) or {}).get("quarterly", "Form 24Q")
+    form = (Rules(company).find("forms", b) or {}).get("quarterly", "Form 24Q")
     return f"{form} data {year} Q{quarter}", ["Code", "PAN", "Name", "Month", "Paid on", "Amount paid", "Tax deducted"], rows

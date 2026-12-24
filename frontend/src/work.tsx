@@ -4,6 +4,7 @@ import { api, download, type Row, useGet, useRun } from "./api";
 import { useApp } from "./app";
 import { addDays, day, lakh, month, money, num, plural, sentence, shortDay, taxYear, today, weekday, when } from "./format";
 import { type Field, FileInput, Form, Picker } from "./form";
+import { Rounds } from "./exam";
 import { ADVICE, ResumeCheck } from "./hiring";
 import { RUN_STEPS } from "./homes";
 import { type Action, Actions, Details, EditDelete, RecordForm, RecordList, RecordPage, Summary, useMeta } from "./records";
@@ -91,7 +92,7 @@ export function Compare() {
 }
 export function Application() {
   const { id } = useParams();
-  return <RecordPage resource="applications" id={Number(id)}>{(r) => <ResumeCheck app={r} />}</RecordPage>;
+  return <RecordPage resource="applications" id={Number(id)}>{(r) => <><Rounds app={r} /><ResumeCheck app={r} /></>}</RecordPage>;
 }
 export function CandidatePage() {
   const { id } = useParams(), meta = useMeta("candidates"), { run, busy } = useRun(), [found, setFound] = useState<Row | null>(null);

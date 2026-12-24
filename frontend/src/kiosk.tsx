@@ -26,7 +26,7 @@ export function KioskSetup() {
   return <><Head title="Set up this phone for a site" about="After this, workers use it to punch in and out by face, or by code and photo. The phone can do nothing else." /><Card><div className="field"><label htmlFor="ks">Site</label>{one ? <strong id="ks">{one.name}</strong> : <Picker id="ks" target="sites" value={site} onChange={(v) => setSite(v)} />}</div><div className="field"><label htmlFor="kn">Name of the phone</label><input id="kn" className="in" placeholder="Gate 1 phone" value={name} onChange={(e) => setName(e.target.value)} /></div><div className="note">You will be signed out of your own account on this phone, so that workers cannot open it.</div><div><Button kind="main" icon="phone" disabled={!site} busy={busy} onClick={() => void run(async () => { const r = await api("kiosk-setup/", { site, name }); localStorage.setItem(KEY, JSON.stringify(r)); await api("auth/logout/", {}); sessionStorage.clear(); location.href = "/kiosk"; }, { ok: null, quiet: true })}>Start the shared phone</Button></div></Card></>;
 }
 
-function useCamera(on: boolean) {
+export function useCamera(on: boolean) {
   const video = useRef<HTMLVideoElement>(null), [error, setError] = useState("");
   useEffect(() => {
     if (!on) return;

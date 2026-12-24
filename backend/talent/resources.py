@@ -4,7 +4,7 @@ from core.errors import Problem
 from core.models import Checklist, ChecklistItem, ChecklistTemplateItem, choices_of
 from core.resources import Action, F, Resource, register, simple
 
-from . import flows, links, screening
+from . import exams, flows, joining, links, rounds, screening
 from . import models as m
 
 REC = {"recruiter": "all:vcuxip", "hr_exec": "scope:vcux", "hr_head": "all:vcudxip"}
@@ -119,7 +119,13 @@ def move_action(obj, user, data):
     if data["stage"] in ("rejected", "hired", "offered"):
         raise Problem("Use the reject, offer or convert action for this step.", "stage")
     if data["stage"] == "selected":
-        flows.check_interviewed(obj)
+        rounds.check_all(obj)
+    if data["stage"] == "assessment":
+        rounds.invite(obj, user)
+        return "The candidate has the invitation to the exam."
+    for key, _, stage in rounds.ROUNDS:
+        if stage == data["stage"]:
+            rounds.check_open(obj, key)
     flows.move(obj, data["stage"], user, data["note"])
     return f"Moved to {flows.LABEL[data['stage']].lower()}."
 
@@ -129,12 +135,19 @@ def reject(obj, user, data):
     obj.rejection_reason, obj.rejection_note = data["reason"], data["note"]
     obj.save()
     flows.move(obj, "rejected", user, data["note"])
+    if data["reason"] in rounds.FAILED:
+        rounds.block(obj, "failed_round", f"{obj.job}: {obj.get_rejection_reason_display().lower()}. {data['note'] or ''}".strip())
     if data["keep"]:
         obj.candidate.talent_pool, obj.candidate.pool_note = True, f"From {obj.job}"
         obj.candidate.save()
     if data["tell"]:
         flows.email_candidate(obj.candidate, f"Your application for {obj.job}", f"Dear {obj.candidate.name},\n\nThank you for your interest in the {obj.job} position. We will not be taking your application further this time. We wish you well.\n\n{obj.job.company}")
     return "Rejected."
+
+
+def invite_exam(obj, user, data):
+    rounds.invite(obj, user, not data["no_camera"], data["extra"])
+    return "The candidate has the invitation by email."
 
 
 def screen(obj, user, data):
@@ -155,14 +168,19 @@ class Applications(Resource):
     readonly = ("stage", "rejection_reason", "rejection_note", "eligible", "screening_note")
     deletable = False
     grants = {"recruiter": "all:vcuxp", "hr_exec": "scope:vcxp", "hr_head": "all:vcuxp", "candidate": "own:v"}
-    children = (("interviews", "application"), ("scorecards", "interview__application"), ("candidate-assessments", "application"), ("offers", "application"), ("verifications", "application"))
+    children = (("interviews", "application"), ("scorecards", "interview__application"), ("exam-sittings", "application"), ("candidate-assessments", "application"), ("offers", "application"), ("verifications", "application"))
     computed = {"check": ("Resume check", "int", lambda a: a.screening.score if hasattr(a, "screening") else None), "score": ("Interview score", "number", lambda a: average(a))}
     actions = [Action("move", "Move to a stage", move_action, "process", [F("stage", "choice", options=[s for s in m.STAGES if s[0] not in ("rejected", "hired", "offered")], required=True), F("note", "longtext")], when=lambda a: a.stage not in ("hired", "rejected")),
+               Action("exam", "Invite to the online exam", invite_exam, "process", [F("no_camera", "bool", "Without the camera", help="For somebody who cannot use one."), F("extra", "int", "More minutes", help="For example because of a disability.")], when=lambda a: a.job.process == "four_rounds" and a.stage in ("applied", "screening", "shortlisted", "assessment") and rounds.exam_state(a)[0] in ("open", "failed")),
                Action("screen", "Record screening", screen, "process", [F("eligible", "bool", "Meets the requirements"), F("note", "longtext", required=True)], when=lambda a: a.stage in ("applied", "screening")),
                Action("reject", "Reject", reject, "process", [F("reason", "choice", options=choices_of(m.Application, "rejection_reason"), required=True), F("note", "longtext"), F("keep", "bool", "Keep in the talent pool"), F("tell", "bool", "Email the candidate")], when=lambda a: a.stage not in ("hired", "rejected"), danger=True)]
 
     def prepare(self, qs):
-        return qs.select_related("screening").prefetch_related("interviews__scorecards")
+        return qs.select_related("screening").prefetch_related("interviews__scorecards", "sittings")
+
+    def clean(self, obj, user, created):
+        if created and (row := rounds.blocked(obj.candidate.email, obj.candidate.phone)):
+            rounds.refuse(row, obj.job, public=False)
 
     def saved(self, obj, user, created):
         if created:
@@ -191,6 +209,27 @@ def interview_done(status):
     return run
 
 
+def result(word):
+    """The panel's result of a round. Passing opens the next one; failing closes the application and starts the pause."""
+    def run(obj, user, data):
+        note = (data["note"] or "").strip()
+        if not note and not obj.scorecards.exists():
+            raise Problem("Write what the panel said, or ask the panel for a scorecard first.", "note")
+        obj.status, obj.result, obj.result_note = "completed", word, note
+        obj.save()
+        app = obj.application
+        if word == "passed":
+            rounds.passed(app, obj.round, user)
+            return f"Passed. {app.candidate} is now at: {flows.LABEL[m.Application.objects.get(pk=app.pk).stage].lower()}."
+        reject(app, user, {"reason": "failed_interview", "note": f"{obj.get_round_display()}. {note}".strip(), "keep": False, "tell": not data["quiet"]})
+        return "Saved. The application is closed."
+    return run
+
+
+def one_of_four(i):
+    return i.round in rounds.MODES
+
+
 def record_answer(obj, user, data):
     flows.answer_interview(obj, data["reply"], data["note"] or "")
     return "Saved."
@@ -200,12 +239,14 @@ def record_answer(obj, user, data):
 class Interviews(Resource):
     key, module, model = "interviews", "recruitment", m.Interview
     company_path, site_path = "application__job__company", "application__job__site"
-    list_fields = ("starts_at", "application", "round", "mode", "place", "panel", "status", "reply")
+    list_fields = ("starts_at", "application", "round", "mode", "place", "panel", "status", "result", "reply")
     filters, search, date_field = ("application", "status", "round"), ("application__candidate__name",), "starts_at"
     readonly = ("status",)
     grants = {"recruiter": "all:vcuxp", "hr_exec": "scope:vcup", "hr_head": "all:vcup", "employee": "own:v"}
     children = (("scorecards", "interview"),)
-    actions = [Action("complete", "Mark as completed", interview_done("completed"), "process", when=lambda i: i.status == "scheduled", primary=True), Action("no-show", "Candidate did not come", interview_done("no_show"), "process", when=lambda i: i.status == "scheduled"),
+    actions = [Action("pass", "Passed", result("passed"), "process", [F("note", "longtext", "What the panel said")], when=lambda i: i.status in ("scheduled", "completed") and one_of_four(i) and not i.result, primary=True, help="The candidate moves to the next round."),
+               Action("fail", "Not passed", result("failed"), "process", [F("note", "longtext", "What the panel said"), F("quiet", "bool", "Do not email the candidate")], when=lambda i: i.status in ("scheduled", "completed") and one_of_four(i) and not i.result, danger=True, help="Closes the application. The candidate cannot apply again for a while."),
+               Action("complete", "Mark as completed", interview_done("completed"), "process", when=lambda i: i.status == "scheduled" and not one_of_four(i), primary=True), Action("no-show", "Candidate did not come", interview_done("no_show"), "process", when=lambda i: i.status == "scheduled"),
                Action("answer", "Record the candidate's answer", record_answer, "process", [F("reply", "choice", "Answer", True, options=[x for x in choices_of(m.Interview, "reply") if x[0] != "waiting"]), F("note", "text")], when=lambda i: i.status == "scheduled"),
                Action("cancel", "Cancel", interview_done("cancelled"), "process", when=lambda i: i.status == "scheduled", danger=True)]
 
@@ -215,6 +256,15 @@ class Interviews(Resource):
         return Q(pk__in=m.Interview.panel.through.objects.filter(employee__in=access.own_ids).values("interview"))
 
     def clean(self, obj, user, created):
+        if one_of_four(obj):
+            if created:
+                rounds.check_open(obj.application, obj.round)
+                if obj.application.interviews.filter(round=obj.round).exclude(status__in=["cancelled", "no_show"]).exists():
+                    raise Problem("This round is already planned.", "round")
+            if obj.mode not in rounds.MODES[obj.round]:
+                raise Problem({"technical": "The first technical round is a video call.", "onsite": "This round takes place at the company, in person."}[obj.round], "mode")
+        elif created and obj.application.stage in ("rejected", "withdrawn", "hired"):
+            raise Problem("This application is closed.", "application")
         obj._was = None if created else m.Interview.objects.filter(pk=obj.pk).values_list("starts_at", flat=True).first()
 
     def saved(self, obj, user, created):
@@ -230,8 +280,8 @@ class Interviews(Resource):
         when = timezone.localtime(obj.starts_at, timezone.get_fixed_timezone(330))
         moved = not created and obj.status == "scheduled" and getattr(obj, "_was", obj.starts_at) != obj.starts_at
         if created or moved:
-            if obj.application.stage in ("applied", "screening", "shortlisted", "assessment"):
-                flows.move(obj.application, "hr_interview" if obj.round == "hr" else "interview", user)
+            if one_of_four(obj) and obj.application.stage != rounds.STAGE[obj.round]:
+                flows.move(obj.application, rounds.STAGE[obj.round], user)
             obj.reply, obj.reply_note, obj.replied_at = "waiting", "", None
             obj.save()
             answer = "" if obj.application.candidate.employee_id else f"\n\nPlease tell us if you can come:\n{flows.signin_link(flows.candidate_user(obj.application.candidate))}"
@@ -261,9 +311,125 @@ class Scorecards(Resource):
         if not obj.scores or any(not str(v).replace(".", "", 1).isdigit() or not 1 <= float(v) <= 5 for v in obj.scores.values()):
             raise Problem("Score each criterion from 1 to 5.", "scores")
 
+    def saved(self, obj, user, created):
+        """When everybody on the panel has scored and all say yes, the round is passed. Any doubt goes to the recruiter."""
+        from core.notify import notify
+
+        i = obj.interview
+        if i.result or i.status != "scheduled" or not one_of_four(i) or i.starts_at > timezone.now() or i.scorecards.count() < i.panel.count():
+            return
+        if all(s.recommendation in ("yes", "strong_yes") for s in i.scorecards.all()):
+            i.status, i.result, i.result_note = "completed", "passed", "Everybody on the panel said yes."
+            i.save()
+            rounds.passed(i.application, i.round)
+        else:
+            notify([u for u in {i.application.job.recruiter, i.created_by} if u], f"{i.application.candidate}: the panel has scored", "Not everybody says yes. Record whether the round is passed.", f"/r/interviews/{i.pk}", "recruitment")
+
 
 simple("candidate-assessments", m.CandidateAssessment, "recruitment", {"recruiter": "all:vcux", "hr_exec": "scope:vc", "hr_head": "all:vcud"}, company_path="application__job__company", site_path="application__job__site", filters=("application",), label="Technical assessment",
        computed={"passed": ("Passed", "bool", lambda a: a.score >= a.pass_score)}, list_fields=("application", "name", "taken_on", "score", "max_score", "passed"))
+
+# ---------------------------------------------------------------- the online exam
+
+
+def approve_exam(obj, user, data):
+    rows = list(obj.questions.all())
+    if len(rows) < obj.asked:
+        raise Problem(f"The exam asks {obj.asked} questions but has {len(rows)}. Add more, or ask fewer.", code=409)
+    obj.status, obj.approved_by = "approved", user
+    obj.save()
+    return "Approved. Candidates can be invited now."
+
+
+def exam_status(status):
+    def run(obj, user, data):
+        obj.status = status
+        obj.save()
+        return "Saved."
+    return run
+
+
+EXAMS = {"recruiter": "all:vcudxi", "hr_exec": "all:v", "hr_head": "all:vcudxi"}
+
+
+@register
+class Exams(Resource):
+    key, module, model = "exams", "recruitment", m.Exam
+    help = "Questions on what a role must know. Each candidate gets a random choice of them. A person approves the questions before anyone is invited."
+    list_fields = ("title", "designation", "questions", "asked", "minutes", "pass_percent", "status")
+    filters, search, natural_key = ("status", "designation"), ("title",), ("title",)
+    readonly = ("status",)
+    grants = EXAMS
+    children = (("exam-questions", "exam"), ("exam-sittings", "exam"))
+    computed = {"questions": ("Questions", "int", lambda e: e.questions.count())}
+    actions = [Action("approve", "Approve the questions", approve_exam, "update", when=lambda e: e.status == "draft", primary=True, help="Read every question and check the marked answer first."),
+               Action("change", "Change the questions", exam_status("draft"), "update", when=lambda e: e.status == "approved", help="Nobody can be invited until it is approved again. Exams that have started are not affected."),
+               Action("retire", "Stop using it", exam_status("retired"), "update", when=lambda e: e.status != "retired", danger=True)]
+
+    def clean(self, obj, user, created):
+        if not 1 <= obj.pass_percent <= 100:
+            raise Problem("Enter a percentage from 1 to 100.", "pass_percent")
+        if not 5 <= obj.minutes <= 240:
+            raise Problem("Between 5 minutes and 4 hours.", "minutes")
+        if obj.asked < 1 or obj.days_open < 1:
+            raise Problem("Enter at least 1.", "asked" if obj.asked < 1 else "days_open")
+
+
+@register
+class ExamQuestions(Resource):
+    key, module, model = "exam-questions", "recruitment", m.ExamQuestion
+    list_fields = ("text", "topic", "options", "answer", "by_ai")
+    filters, search = ("exam", "topic"), ("text",)
+    grants = EXAMS
+
+    def clean(self, obj, user, created):
+        if obj.exam.status != "draft":
+            raise Problem("This exam is approved. Press “Change the questions” first.", code=409)
+        obj.options = [str(x).strip()[:300] for x in obj.options if str(x).strip()] if isinstance(obj.options, list) else []
+        if not 2 <= len(obj.options) <= 6 or len(set(obj.options)) != len(obj.options):
+            raise Problem("Give two to six different answers.", "options")
+        if not 1 <= obj.answer <= len(obj.options):
+            raise Problem("Enter the number of the right answer, counted from 1.", "answer")
+
+
+def judge(ok):
+    def run(obj, user, data):
+        exams.judge(obj, ok, data["note"], user)
+        return "Saved."
+    return run
+
+
+@register
+class ExamSittings(Resource):
+    key, module, model = "exam-sittings", "recruitment", m.ExamSitting
+    label, label_plural = "Online exam", "Online exams"
+    company_path, site_path = "application__job__company", "application__job__site"
+    list_fields = ("application", "exam", "status", "score", "passed", "review", "finished_at")
+    filters, search = ("application", "exam", "status", "review", "passed"), ("application__candidate__name",)
+    creatable = editable = deletable = False
+    grants = {"recruiter": "all:vxp", "hr_exec": "scope:vp", "hr_head": "all:vxp"}
+    actions = [Action("accept", "Accept the exam", judge(True), "process", [F("note", "longtext", "Why the signs do not matter", True)], when=lambda s: s.review == "to_review", primary=True),
+               Action("not-accept", "Do not accept it", judge(False), "process", [F("note", "longtext", "Reason", True)], when=lambda s: s.review == "to_review", danger=True),
+               Action("cancel", "Cancel the invitation", lambda s, u, d: exams.cancel(s), "process", when=lambda s: s.status == "invited", danger=True)]
+
+
+def lift(obj, user, data):
+    obj.lifted_at, obj.lifted_by, obj.lifted_note = timezone.now(), user, data["note"][:250]
+    obj.save()
+    return f"{obj.candidate} can apply again."
+
+
+@register
+class Paused(Resource):
+    key, module, model = "paused-candidates", "recruitment", m.ApplicationBlock
+    label, label_plural = "Paused candidate", "Paused candidates"
+    help = "People who turned our offer down or did not pass a round. They cannot apply for any job in the group until the date shown."
+    list_fields = ("candidate", "reason", "detail", "start", "until", "refused", "lifted_at")
+    filters, search, date_field = ("reason", "candidate"), ("candidate__name", "candidate__email", "candidate__phone"), "until"
+    creatable = editable = deletable = False
+    grants = {"recruiter": "all:vx", "hr_exec": "all:v", "hr_head": "all:vxp"}
+    actions = [Action("lift", "Let them apply again", lift, "process", [F("note", "longtext", "Reason", True)], when=lambda b: not b.lifted_at and b.until > timezone.localdate())]
+
 
 # ---------------------------------------------------------------- offers
 
@@ -279,7 +445,7 @@ def revise(obj, user, data):
     obj.response = "superseded"
     obj.save()
     new = m.Offer.objects.create(application=obj.application, version=obj.version + 1, revises=obj, designation=obj.designation, grade=obj.grade, category=obj.category, manager=obj.manager, structure=obj.structure, annual_ctc=data["annual_ctc"], over_budget=flows.over_budget(obj.application, data["annual_ctc"]),
-                                 breakup=flows.breakup_rows(obj.structure, data["annual_ctc"]), joining_on=data["joining_on"] or obj.joining_on, expires_on=data["expires_on"], created_by=user)
+                                 breakup=flows.breakup_rows(obj.structure, data["annual_ctc"], obj.application.job.company), joining_on=data["joining_on"] or obj.joining_on, expires_on=data["expires_on"], created_by=user)
     flows.wf.submit("offer", new, user)
     return {"detail": f"Version {new.version} was sent for approval.", "go": f"/r/offers/{new.pk}"}
 
@@ -332,7 +498,7 @@ class Offers(Resource):
                Action("decline", "Decline", decline_offer, "view", [F("note", "longtext", "Reason")], when=lambda o: o.response == "sent", danger=True),
                Action("revise", "Revise", revise, "process", [F("annual_ctc", "money", "New yearly CTC", True), F("joining_on", "date"), F("expires_on", "date", required=True)], when=lambda o: o.status == "approved" and o.response in ("not_sent", "sent", "declined", "expired")),
                Action("confirm-date", "Confirm joining date", confirm_joining, "process", [F("joining_on", "date", required=True)], when=lambda o: o.response == "accepted" and o.application.stage != "hired"),
-               Action("convert", "Create the employee", convert, "process", when=lambda o: o.response == "accepted" and o.application.stage != "hired", primary=True, help="Creates the employee record, salary, account and appointment letter."),
+               Action("convert", "Create the employee", convert, "process", when=lambda o: o.response == "accepted" and o.application.stage != "hired", primary=True, help="This happens by itself when all documents and checks are clear. Press it only to do it earlier."),
                Action("withdraw-offer", "Withdraw the offer", withdraw_offer, "process", [F("reason", "longtext", required=True)], when=lambda o: o.status == "approved" and o.response in OPEN and o.application.stage != "hired", danger=True)]
 
     def restrict(self, qs, access, action):
@@ -346,20 +512,30 @@ class Offers(Resource):
         if obj.application.stage in ("rejected", "withdrawn", "hired"):
             raise Problem("This application is closed.", "application")
         if created and obj.application.stage not in ("selected", "offered"):
-            raise Problem("Move the candidate to “Selected” first. That needs a completed interview.", "application")
+            raise Problem("Move the candidate to “Selected” first. All rounds must be passed for that.", "application")
         if created and m.Offer.objects.filter(application=obj.application, response__in=OPEN).exclude(status__in=["rejected", "withdrawn"]).exists():
             raise Problem("An offer already exists for this application. Revise that one.", "application")
         if obj.expires_on >= obj.joining_on:
             raise Problem("The offer must expire before the joining date.", "expires_on")
-        obj.breakup = flows.breakup_rows(obj.structure, obj.annual_ctc)
+        if not obj.structure_id:
+            from payroll.structure import default_structure
+
+            obj.structure = default_structure(obj.application.job.company, obj.grade, obj.category)
+        obj.breakup = flows.breakup_rows(obj.structure, obj.annual_ctc, obj.application.job.company)
         obj.over_budget = flows.over_budget(obj.application, obj.annual_ctc)
+
+
+def moved_on(candidate):
+    """The last cleared check or document creates the staff record."""
+    e = joining.advance(candidate)
+    return f"Saved. Nothing is missing any more, so {e.name} is now {e.code}." if e else "Saved."
 
 
 def check_done(status):
     def run(obj, user, data):
         obj.status, obj.findings, obj.completed_on = status, data["findings"] or obj.findings, timezone.localdate()
         obj.save()
-        return "Saved."
+        return moved_on(obj.application.candidate)
     return run
 
 
@@ -373,7 +549,7 @@ def verify_document(status):
     def run(obj, user, data):
         obj.status, obj.remarks = status, data.get("remarks") or ""
         obj.save()
-        return "Saved."
+        return moved_on(obj.candidate)
     return run
 
 

@@ -175,3 +175,29 @@ test("every screen has help, and “Show me” points at a real control", async 
   await p.getByRole("button", { name: "Show me" }).click();
   await expect(p.getByText("Apply here.")).toBeVisible();
 });
+
+test("HR head sets a rule for one company and changes a letter", async ({ browser }) => {
+  const p = await as(browser, "hr_head");
+  await p.goto("/payment-settings");
+  await expect(p.getByText("Take-home")).toBeVisible();
+  const net = () => p.locator("p").filter({ hasText: "Take-home" }).locator("b").textContent(), before = await net();
+  await p.getByRole("listitem").filter({ hasText: "Provident fund: percentages" }).getByRole("button", { name: "Change" }).click();
+  const box = p.getByRole("dialog");
+  await box.getByLabel(/^Employee's part/).fill("10");
+  await box.getByLabel(/^Where this comes from/).fill("Browser test");
+  await box.getByRole("button", { name: "Save the rule" }).click();
+  await expect(box).toHaveCount(0);
+  await expect.poll(net).not.toBe(before);
+  await p.getByRole("button", { name: "Use the general rule", exact: true }).first().click();
+  await p.getByRole("dialog").getByRole("button", { name: "Use the general rule" }).click();
+  await expect.poll(net).toBe(before);
+
+  const letter = (await read(p, "r/letter-templates/?key=experience")).results[0].id;
+  await p.goto(`/r/letter-templates/${letter}`);
+  await p.getByRole("button", { name: "Edit content" }).click();
+  await p.locator(".words").click();
+  await p.keyboard.press("Control+End");
+  await p.keyboard.type(" We wish you well.");
+  await p.getByRole("button", { name: "Save the content" }).click();
+  await expect(p.frameLocator("iframe.docview").getByText("We wish you well.")).toBeVisible();
+});

@@ -65,10 +65,10 @@ def component_amount(comp, segments, basis, unpaid, daily):
 class Inputs:
     """Everything a batch needs. One instance serves the whole run."""
 
-    def __init__(self, employees, start, end, cycle, final=False):
+    def __init__(self, employees, start, end, cycle, final=False, company=None):
         ids = [e.pk for e in employees]
         self.start, self.end, self.cycle, self.final = start, end, cycle, final
-        self.rules = Rules()
+        self.rules = Rules(company or (employees[0].company_id if employees else None))
         self.components = {c.code: c for c in SalaryComponent.objects.all()}
         self.jobs, self.salaries, self.days = defaultdict(list), defaultdict(list), defaultdict(dict)
         for j in JobRecord.objects.filter(employee__in=ids, start__lte=end).filter(Q(end__isnull=True) | Q(end__gte=start)).select_related("site__state", "category", "company").order_by("start", "id"):
@@ -527,7 +527,7 @@ def calculate(run, user=None):
     slips, errors = [], []
     for i in range(0, len(people), 500):
         part = people[i:i + 500]
-        inp = Inputs(part, run.start, run.end, run.pay_cycle)
+        inp = Inputs(part, run.start, run.end, run.pay_cycle, company=run.company)
         for e in part:
             try:
                 s = Slip(e, inp).run()

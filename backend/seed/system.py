@@ -1,10 +1,11 @@
 """Setup data that every installation needs. Running it again adds what is missing and never changes what an admin has edited."""
 from core.access import PSEUDO, ROLES, parse
-from core.models import AutomationRule, ChecklistTemplateItem, Guide, LetterTemplate, MonitoringParameter, ReportDefinition, RetentionRule, Role, RolePermission, Setting, WorkflowDefinition, WorkflowStep
+from core.models import AutomationRule, ChecklistTemplateItem, CustomForm, Guide, LetterTemplate, MonitoringParameter, ReportDefinition, RetentionRule, Role, RolePermission, Setting, WorkflowDefinition, WorkflowStep
 from core.resources import REGISTRY
 from org.models import DocumentType, State
 from payroll.models import SalaryComponent, StatutoryRule
 
+from .forms import FORMS
 from .guides import GUIDES
 from .letters import LETTERS
 from .rules import COMPONENTS, RULES
@@ -110,6 +111,7 @@ SETTINGS = [
     ("leave-year", {"start_month": 1}, "The month in which the leave year starts."),
     ("careers", {"title": "Work with us", "intro": "See our open positions and apply in a few minutes.", "retention_months": 12}, "Text on the public careers site."),
     ("face-consent", {"text": "I agree that the company stores a mathematical description of my face, in encrypted form, only to record my attendance on the shared phone at my site. I can refuse or withdraw at any time and use my worker code and a photo instead. The description is deleted when I withdraw or leave."}, "Shown before a face is enrolled."),
+    ("hiring", {"exam_by_itself": True, "pause_months": 3, "exam_picture_days": 30, "create_staff_by_itself": True, "confirm_by_itself": True}, "Three things that happen by themselves: exam invitations, staff records and confirmations after probation. pause_months is how long somebody who failed a round or turned an offer down cannot apply again; 0 switches it off. exam_picture_days is how long camera pictures of exams are kept."),
     ("face-turn", {"on": True}, "The shared phone asks people to turn their head, so that nobody can hold up a photograph. It takes about three seconds."),
 ]
 
@@ -166,7 +168,7 @@ def run():
     for code, name, kind, prorate, taxable, pf, esi, grat, bonus, excl, variable, order in COMPONENTS:
         add(SalaryComponent, {"code": code}, dict(name=name, kind=kind, prorate=bool(prorate), taxable=bool(taxable), pf_wage=bool(pf), esi_wage=bool(esi), gratuity_wage=bool(grat), bonus_wage=bool(bonus), code_exclusion=bool(excl), variable=bool(variable), in_ctc=kind != "deduction" and not variable, order=order))
     for key, place, start, end, value, source, url, note in RULES:
-        add(StatutoryRule, {"key": key, "jurisdiction": place, "start": start}, dict(end=end, value=value, source=source, source_url=url, note=note))
+        add(StatutoryRule, {"key": key, "jurisdiction": place, "start": start, "company": None}, dict(end=end, value=value, source=source, source_url=url, note=note))
     for key, name, stage, subject, body in LETTERS:
         if not LetterTemplate.objects.filter(key=key).exists():
             LetterTemplate.objects.create(key=key, name=name, stage=stage, subject=subject, body=body, requires_signature=key not in ("id-card", "award", "training-certificate", "salary-proposal"))
@@ -186,6 +188,8 @@ def run():
         add(MonitoringParameter, {"name": name}, dict(kpi=kpi, frequency=frequency, target=target, higher_is_better=higher))
     for key, value, text in SETTINGS:
         add(Setting, {"key": key}, dict(value=value, description=text))
+    for f in FORMS:
+        add(CustomForm, {"name": f["name"]}, {k: v for k, v in f.items() if k != "name"})
     for name, target, months, basis in RETENTION:
         add(RetentionRule, {"target": target}, dict(name=name, keep_months=months, legal_basis=basis))
     for code, name, category, mandatory, expiry in DOCUMENT_TYPES:

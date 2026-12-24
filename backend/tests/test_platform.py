@@ -327,7 +327,8 @@ def test_letters_are_versioned_signed_and_revoked(web, w, head, cast):
     v2.refresh_from_db()
     assert "<script" not in v2.body
     m = web(me)
-    head.send("post", f"r/letters/{n.pk}/do/sign/", {"name": "The HR head"})
+    head.send("post", f"r/letters/{n.pk}/do/sign/", {"name": "The HR head"}, want=403)  # nobody signs for somebody else
+    m.send("post", f"r/letters/{n.pk}/do/sign/", {"name": e.name})
     do(m, "letters", n.pk, "acknowledge")
     assert m.read(f"letters/{n.pk}/pdf/")[:4] == b"%PDF"
     do(head, "letters", n.pk, "revoke")

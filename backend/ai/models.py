@@ -5,7 +5,7 @@ from core.fields import EncryptedField, choices
 from core.models import Base
 
 PROVIDERS = [("anthropic", "Anthropic"), ("openai", "OpenAI"), ("gemini", "Google Gemini"), ("compatible", "OpenAI-compatible endpoint")]
-FEATURES = [("chat", "HR assistant"), ("summary", "Summaries"), ("resume", "Resume parsing and matching"), ("job_text", "Job description drafts"),
+FEATURES = [("chat", "HR assistant"), ("summary", "Summaries"), ("resume", "Resume parsing and matching"), ("job_text", "Job description drafts"), ("exam", "Exam questions"),
             ("report", "Reports in plain language"), ("ocr", "Reading images"), ("checks", "Data checks"), ("embedding", "Policy search")]
 
 

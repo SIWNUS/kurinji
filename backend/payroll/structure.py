@@ -37,8 +37,59 @@ def evaluate(text, names):
         raise Problem(f"The formula “{text}” cannot be calculated. Check brackets and division by zero.", "formula")
 
 
-def breakup(structure, annual_ctc):
+def default_structure(company, grade=None, category=None):
+    """The structure used when somebody enters only the CTC: the company's own before a shared one, then the closest grade and category."""
+    from django.db.models import Q
+
+    from .models import SalaryStructure
+
+    pk = lambda x: getattr(x, "pk", x)  # noqa: E731
+    rows = [s for s in SalaryStructure.objects.filter(Q(company=pk(company)) | Q(company__isnull=True), active=True, is_default=True, lines__isnull=False).distinct() if s.grade_id in (None, pk(grade)) and s.category_id in (None, pk(category))]
+    if not rows:
+        raise Problem("No salary structure is set as the default for this company. Set it once under Payment settings, or choose a structure here.", "structure")
+    return max(rows, key=lambda s: (bool(s.company_id), bool(s.grade_id), bool(s.category_id), s.pk))
+
+
+def employer_share(amounts, company, when=None, member=True):
+    """The employer's provident fund and ESI for a full month, by the rules of the company."""
+    from django.utils import timezone
+
+    from .models import SalaryComponent
+    from .rules import Rules
+    from .statutory import code_wages, esi, pf
+
+    when, rules = when or timezone.localdate(), Rules(company)
+    comps = {c.code: c for c in SalaryComponent.objects.filter(code__in=list(amounts))}
+    lines = [(comps[k], Decimal(v)) for k, v in amounts.items() if k in comps and comps[k].kind == "earning"]
+    limit = rules.find("wages.exclusion_limit", when) or {}
+
+    def wages(flag, law):
+        return code_wages(lines, flag, limit.get("percent") if law in limit.get("applies_to", []) else None)
+
+    p = pf(wages("pf_wage", "pf"), [(1, rules.get("pf.ceiling", when)["amount"])], rules.get("pf.rates", when), member=member)
+    w = wages("esi_wage", "esi")
+    s = esi(w, w, 30, rules.get("esi", when))
+    out = {"PF_ER": p["epf_employer"], "EPS_ER": p["eps"], "EDLI_ER": p["edli"], "PF_ADMIN": p["admin"]} if p else {}
+    return {k: v for k, v in {**out, **({"ESI_ER": s["employer"]} if s else {})}.items() if v}
+
+
+def breakup(structure, annual_ctc, company=None, when=None, member=True):
     """Monthly amounts by component code. A balance line takes whatever is left, so the parts add up to the CTC."""
+    if not structure.employer_in_ctc:
+        return parts(structure, annual_ctc)
+    if not structure.lines.filter(calc="balance").exists():
+        raise Problem("A structure whose CTC includes the employer's share needs a component that takes the balance.")
+    cost, company = ZERO, company or structure.company
+    for i in range(40):  # the employer's share depends on the pay, and the pay on the share: they settle in a few rounds
+        out = parts(structure, annual_ctc, cost)
+        new = sum(employer_share(out, company, when, member).values(), ZERO)
+        if new == cost or (i > 20 and new < cost):
+            break
+        cost = new
+    return out
+
+
+def parts(structure, annual_ctc, reserve=ZERO):
     monthly = paise(Decimal(annual_ctc) / 12)
     names = {"CTC": monthly}
     out, balance, outside = {}, None, ZERO
@@ -62,7 +113,7 @@ def breakup(structure, annual_ctc):
         if not line.component.in_ctc:
             outside += out[code]  # paid on top of the CTC
     if balance:
-        left = monthly - sum(out.values()) + outside
+        left = monthly - reserve - sum(out.values()) + outside
         if left < 0:
             raise Problem(f"The components add up to more than the CTC by ₹{-left:,.2f} a month. Lower a component or raise the CTC.", "annual_ctc")
         out[balance] = left
@@ -79,7 +130,7 @@ def set_salary(employee, structure, annual_ctc, start, reason="joining", daily_r
     from .models import EmployeeSalary
 
     daily_rate = Decimal(daily_rate or 0)
-    amounts = {"BASIC": str(paise(daily_rate))} if daily_rate else breakup(structure, annual_ctc)
+    amounts = {"BASIC": str(paise(daily_rate))} if daily_rate else breakup(structure, annual_ctc, employee.company, start, employee.pf_member)
     if start < employee.joined_on:
         raise Problem("Salary cannot start before the joining date.", "start")
     with atomic():

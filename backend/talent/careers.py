@@ -19,7 +19,7 @@ from core.db import atomic
 from core.errors import Problem
 from core.models import Setting
 
-from . import links, screening
+from . import links, rounds, screening
 from .flows import email_candidate, move
 from .models import Application, Candidate, Job
 from .resume import basic_facts, extract_text
@@ -43,6 +43,8 @@ def intake(job, data, source="careers_site", resume=None, user=None, referred_by
     phone = re.sub(r"[^\d+]", "", str(data.get("phone", "")))[:20]
     if source == "careers_site" and len(phone) < 10:
         raise Problem("Enter a phone number with at least 10 digits.", "phone")
+    if row := rounds.blocked(email, phone):
+        rounds.refuse(row, job, public=user is None)
     with atomic():
         c = Candidate.objects.select_for_update().filter(email=email).first()
         if c and (old := Application.objects.filter(job=job, candidate=c).first()):
@@ -189,7 +191,7 @@ def applied_page(request):
     return render(request, "careers/applied.html", base(request, ref=request.GET.get("ref", "")[:20]))
 
 
-PUBLIC_STAGE = {"applied": "Received", "screening": "Being reviewed", "shortlisted": "Shortlisted", "assessment": "Assessment", "interview": "Interviews", "hr_interview": "Interviews", "selected": "Selected", "offered": "Offer", "hired": "Hired", "rejected": "Not taken forward", "withdrawn": "Withdrawn"}
+PUBLIC_STAGE = {"applied": "Received", "screening": "Being reviewed", "shortlisted": "Shortlisted", "assessment": "Online exam", "interview": "Interviews", "onsite": "Interviews", "hr_interview": "Interviews", "selected": "Selected", "offered": "Offer", "hired": "Hired", "rejected": "Not taken forward", "withdrawn": "Withdrawn"}
 OVER = ("hired", "rejected", "withdrawn")
 
 

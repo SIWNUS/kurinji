@@ -327,9 +327,10 @@ def test_interview_before_selection_and_management_above_budget(web, w, rec, dev
     from talent.models import Interview, Offer, Requisition
 
     from .conftest import place
-    from .test_talent import offer_for
+    from .test_talent import interviewed, offer_for
 
     _, a = apply(rec, dev, "Arun")
+    interviewed(a, but=["technical", "onsite", "hr"])
     move = f"r/applications/{a['id']}/do/move/"
     rec.send("post", move, {"stage": "selected"}, want=409)
     assert rec.post("/api/r/offers/", {"application": a["id"]}, content_type="application/json").status_code == 400
@@ -347,7 +348,9 @@ def test_interview_before_selection_and_management_above_budget(web, w, rec, dev
     i.refresh_from_db()
     assert i.reply == "waiting" and any("New time" in m.subject for m in mailoutbox)
     rec.send("post", f"r/interviews/{iv['id']}/do/answer/", {"reply": "accepted", "note": "By phone"})
-    rec.send("post", f"r/interviews/{iv['id']}/do/complete/")
+    rec.send("post", f"r/interviews/{iv['id']}/do/pass/", {"note": "Knows the work"})
+    rec.send("post", move, {"stage": "selected"}, want=409)  # two rounds are still open
+    interviewed(a, but=["exam", "technical"])
     rec.send("post", move, {"stage": "selected"})
     dev.requisition = Requisition.objects.create(title="Developer", budget_ctc=450000, status="approved", openings=1, **{k: getattr(w, k) for k in ("company", "site", "department", "designation")})
     dev.save()

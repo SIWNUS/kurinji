@@ -34,10 +34,12 @@ erDiagram
   User ||--o{ PushSubscription : user
   AutomationRule ||--o{ AutomationRun : rule
   Employee |o--o{ Document : employee
+  Company |o--o{ LetterTemplate : company
   LetterTemplate ||--o{ Letter : template
   Employee |o--o{ Letter : employee
   Candidate |o--o{ Letter : candidate
   User |o--o{ Letter : signed_by
+  Document |o--o{ Letter : signed_copy
   User |o--o{ ReportDefinition : owner
   ReportDefinition ||--o{ ReportSchedule : report
   User ||--o{ ReportSchedule : recipient
@@ -314,6 +316,8 @@ Table `core_lettertemplate`, address `/api/r/letter-templates/`.
 | `version` | positiveinteger |  |  |
 | `active` | boolean |  |  |
 | `requires_signature` | boolean |  |  |
+| `company` | link to Company |  | Only for this company. Empty means every company without a template of its own. |
+| `look` | json |  | Font, size and colours. |
 
 ### Letter
 
@@ -333,6 +337,9 @@ Table `core_letter`, address `/api/r/letters/`.
 | `signature_name` | char (120) |  |  |
 | `signature_hash` | char (64) |  |  |
 | `acknowledged_at` | datetime |  |  |
+| `signed_at` | datetime |  |  |
+| `signed_copy` | link to Document |  | The scan, if it was signed on paper. |
+| `look` | json |  |  |
 | `restricted` | boolean |  |  |
 
 ### ReportDefinition
@@ -393,6 +400,11 @@ Table `core_customform`, address `/api/r/forms/`.
 | `description` | text |  |  |
 | `fields` | json |  | A list of questions: key, label, type, required and options. |
 | `needs_approval` | boolean |  |  |
+| `at_joining` | boolean |  |  |
+| `applies_to` | json |  | Only for joiners who match. |
+| `signature` | boolean |  |  |
+| `basis` | char (250) |  | For example the law and rule that asks for it. |
+| `version` | positiveinteger |  |  |
 | `active` | boolean |  |  |
 
 ### FormSubmission
@@ -405,6 +417,10 @@ Table `core_formsubmission`, address `/api/r/form-submissions/`.
 | `form` | link to CustomForm | yes |  |
 | `employee` | link to Employee | yes |  |
 | `answers` | json |  |  |
+| `questions` | json |  | The questions as they were when it was filled in. |
+| `version` | positiveinteger |  |  |
+| `signed_name` | char (120) |  |  |
+| `signed_at` | datetime |  |  |
 
 ### Checklist
 
@@ -626,6 +642,7 @@ Table `org_company`, address `/api/r/companies/`.
 | `tan` | char (10) |  |  |
 | `pf_code` | char (30) |  |  |
 | `esi_code` | char (30) |  |  |
+| `lin` | char (30) |  | Printed on appointment letters. |
 | `employee_code_prefix` | char (10) |  |  |
 | `next_employee_number` | positiveinteger |  |  |
 | `signatory_name` | char (120) |  |  |
@@ -734,6 +751,7 @@ Table `org_designation`, address `/api/r/designations/`.
 | `name` | char (150) | yes |  |
 | `active` | boolean |  |  |
 | `grade` | link to Grade |  |  |
+| `skill` | char (20) |  | Printed on appointment letters. One of: unskilled, semi_skilled, skilled, highly_skilled |
 
 ### Position
 
@@ -953,6 +971,7 @@ Table `people_employee`, address `/api/r/employees/`. Personal data plus a snaps
 | `left_on` | date |  |  |
 | `probation_end` | date |  |  |
 | `confirmed_on` | date |  |  |
+| `appointed_on` | date |  | The day the appointment letter was signed. |
 | `previous` | link to Employee |  | The earlier employment of a rehired person. |
 | `rehire_eligible` | boolean |  |  |
 | `rehire_note` | char (250) |  |  |
@@ -1225,6 +1244,7 @@ erDiagram
   Company ||--o{ Job : company
   Site ||--o{ Job : site
   Department ||--o{ Job : department
+  Exam |o--o{ Job : exam
   User |o--o{ Job : recruiter
   Document |o--o{ Candidate : resume
   Agency |o--o{ Candidate : agency
@@ -1254,6 +1274,14 @@ erDiagram
   Candidate ||--o{ CandidateDocument : candidate
   DocumentType ||--o{ CandidateDocument : type
   Document ||--o{ CandidateDocument : file
+  Designation |o--o{ Exam : designation
+  User |o--o{ Exam : approved_by
+  Exam ||--o{ ExamQuestion : exam
+  Application ||--o{ ExamSitting : application
+  Exam ||--o{ ExamSitting : exam
+  Candidate ||--o{ ApplicationBlock : candidate
+  Application |o--o{ ApplicationBlock : application
+  User |o--o{ ApplicationBlock : lifted_by
 ```
 
 ### Requisition
@@ -1316,6 +1344,8 @@ Table `talent_job`, address `/api/r/jobs/`. A posting. It comes from an approved
 | `external` | boolean |  | Show on the careers site and feeds. |
 | `needs_projects` | boolean |  | For software and design jobs. Without a working project link the project score is 0. |
 | `criteria` | json |  |  |
+| `process` | char (20) |  | One of: four_rounds, no_exam |
+| `exam` | link to Exam |  | Leave empty to use the approved exam of the same designation. |
 | `status` | char (20) |  | One of: draft, open, on_hold, filled, closed |
 | `posted_on` | date |  |  |
 | `closes_on` | date |  |  |
@@ -1361,6 +1391,7 @@ Table `talent_candidate`, address `/api/r/candidates/`.
 | `referred_by` | link to Employee |  |  |
 | `employee` | link to Employee |  |  |
 | `consent_at` | datetime |  |  |
+| `joining` | encrypted text |  | What the candidate gave for joining, as JSON. |
 | `talent_pool` | boolean |  |  |
 | `pool_note` | char (250) |  |  |
 
@@ -1373,7 +1404,7 @@ Table `talent_application`, address `/api/r/applications/`.
 | `job` | link to Job | yes |  |
 | `candidate` | link to Candidate | yes |  |
 | `reference` | char (20) | yes |  |
-| `stage` | char (20) |  | One of: applied, screening, shortlisted, assessment, interview, hr_interview, selected, offered, hired, rejected, withdrawn |
+| `stage` | char (20) |  | One of: applied, screening, shortlisted, assessment, interview, onsite, hr_interview, selected, offered, hired, rejected, withdrawn |
 | `stage_since` | datetime |  |  |
 | `applied_on` | date |  |  |
 | `cover_note` | text |  |  |
@@ -1381,7 +1412,7 @@ Table `talent_application`, address `/api/r/applications/`.
 | `answers` | json |  |  |
 | `screening_note` | text |  |  |
 | `eligible` | boolean |  |  |
-| `rejection_reason` | char (30) |  | One of: not_eligible, skills, experience, salary, position_filled, failed_assessment, failed_verification, candidate_declined, other |
+| `rejection_reason` | char (30) |  | One of: not_eligible, skills, experience, salary, position_filled, failed_assessment, failed_interview, failed_verification, candidate_declined, other |
 | `rejection_note` | text |  |  |
 | `shortlisted_on` | date |  |  |
 | `selected_on` | date |  |  |
@@ -1427,12 +1458,14 @@ Table `talent_interview`, address `/api/r/interviews/`.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `application` | link to Application | yes |  |
-| `round` | char (20) |  | One of: technical, manager, hr, panel, final |
+| `round` | char (20) |  | One of: technical, onsite, hr, manager, panel, final |
 | `starts_at` | datetime | yes |  |
 | `minutes` | positiveinteger |  |  |
 | `mode` | char (20) |  | One of: in_person, video, phone |
 | `place` | char (250) |  | Room or meeting link. |
 | `status` | char (20) |  | One of: scheduled, completed, cancelled, no_show |
+| `result` | char (10) |  | One of: passed, failed |
+| `result_note` | text |  |  |
 | `reply` | char (20) |  | One of: waiting, accepted, declined, other_time |
 | `reply_note` | char (300) |  |  |
 | `replied_at` | datetime |  |  |
@@ -1494,7 +1527,7 @@ Table `talent_offer`, address `/api/r/offers/`.
 | `grade` | link to Grade |  |  |
 | `category` | link to EmployeeCategory | yes |  |
 | `manager` | link to Employee |  |  |
-| `structure` | link to SalaryStructure | yes |  |
+| `structure` | link to SalaryStructure |  | Empty: the default of the company, so only the CTC is needed. |
 | `annual_ctc` | decimal (14,2) |  |  |
 | `breakup` | json |  |  |
 | `over_budget` | decimal (14,2) |  | Yearly amount above the budget of the requisition. |
@@ -1532,6 +1565,76 @@ Table `talent_candidatedocument`, address `/api/r/candidate-documents/`.
 | `file` | link to Document | yes |  |
 | `status` | char (20) |  | One of: submitted, verified, rejected |
 | `remarks` | char (250) |  |  |
+
+### Exam
+
+Table `talent_exam`, address `/api/r/exams/`. Multiple-choice questions on what a role must know. The marking compares answers with a key that a person approved.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `title` | char (150) | yes |  |
+| `designation` | link to Designation |  |  |
+| `minutes` | positivesmallinteger |  |  |
+| `asked` | positivesmallinteger |  | Drawn by chance for each candidate from all questions of the exam. |
+| `pass_percent` | positivesmallinteger |  |  |
+| `days_open` | positivesmallinteger |  | Days the candidate has to take it. |
+| `status` | char (20) |  | One of: draft, approved, retired |
+| `approved_by` | link to User |  |  |
+
+### ExamQuestion
+
+Table `talent_examquestion`, address `/api/r/exam-questions/`. 
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `exam` | link to Exam | yes |  |
+| `topic` | char (80) |  |  |
+| `text` | text | yes |  |
+| `options` | json |  | Two to six answers. |
+| `answer` | positivesmallinteger | yes | Number of the right answer, counted from 1. |
+| `by_ai` | boolean |  |  |
+
+### ExamSitting
+
+Table `talent_examsitting`, address `/api/r/exam-sittings/`. One attempt. The questions are frozen when it starts, so a later change of the exam does not touch it.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `application` | link to Application | yes |  |
+| `exam` | link to Exam | yes |  |
+| `status` | char (20) |  | One of: invited, started, finished, expired, cancelled |
+| `open_until` | datetime | yes |  |
+| `camera` | boolean |  | Switch off for somebody who cannot use a camera. |
+| `extra_minutes` | positivesmallinteger |  | More time, for example because of a disability. |
+| `started_at` | datetime |  |  |
+| `ends_at` | datetime |  |  |
+| `finished_at` | datetime |  |  |
+| `questions` | json |  |  |
+| `answers` | json |  |  |
+| `score` | positivesmallinteger |  | Percent |
+| `passed` | boolean |  |  |
+| `face` | encrypted text |  |  |
+| `last_picture` | datetime |  |  |
+| `flags` | json |  |  |
+| `review` | char (20) |  | One of: none, to_review, accepted, not_accepted |
+| `review_note` | text |  |  |
+
+### ApplicationBlock
+
+Table `talent_applicationblock`, address `/api/r/paused-candidates/`. Somebody who failed a round or turned an offer down cannot apply again for a while, for any job in the group.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `candidate` | link to Candidate | yes |  |
+| `application` | link to Application |  |  |
+| `reason` | char (20) | yes | One of: declined_offer, failed_round |
+| `detail` | char (250) |  |  |
+| `start` | date |  |  |
+| `until` | date | yes |  |
+| `lifted_at` | datetime |  |  |
+| `lifted_by` | link to User |  |  |
+| `lifted_note` | char (250) |  |  |
+| `refused` | positiveinteger |  | Applications refused because of this. |
 
 ## Workforce
 
@@ -2065,6 +2168,7 @@ erDiagram
   Employee ||--o{ EmployeeSalary : employee
   SalaryStructure ||--o{ EmployeeSalary : structure
   Movement |o--o{ EmployeeSalary : movement
+  Company |o--o{ StatutoryRule : company
   PayCycle ||--o{ PayrollRun : pay_cycle
   Company ||--o{ PayrollRun : company
   User |o--o{ PayrollRun : prepared_by
@@ -2171,6 +2275,8 @@ Table `payroll_salarystructure`, address `/api/r/salary-structures/`.
 | `company` | link to Company |  |  |
 | `grade` | link to Grade |  |  |
 | `category` | link to EmployeeCategory |  |  |
+| `is_default` | boolean |  | One for each company, grade and category. The closest match is used. |
+| `employer_in_ctc` | boolean |  | The balance component is lowered by the employer's share, so that everything together is the CTC. |
 | `active` | boolean |  |  |
 
 ### StructureLine
@@ -2194,7 +2300,7 @@ Table `payroll_employeesalary`, address `/api/r/salaries/`. Effective-dated pay.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `employee` | link to Employee | yes |  |
-| `structure` | link to SalaryStructure | yes |  |
+| `structure` | link to SalaryStructure |  | Empty: the default of the company. |
 | `start` | date | yes |  |
 | `end` | date |  |  |
 | `annual_ctc` | decimal (14,2) |  |  |
@@ -2210,6 +2316,7 @@ Table `payroll_statutoryrule`, address `/api/r/statutory-rules/`. Every statutor
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `key` | char (40) | yes |  |
+| `company` | link to Company |  | Empty for the rule of the law. A row for a company is used there instead. |
 | `jurisdiction` | char (80) |  | Empty for all India; a state code; or STATE/Local body. |
 | `start` | date | yes |  |
 | `end` | date |  |  |
@@ -3375,7 +3482,7 @@ Table `ai_aifeature`, address `/api/r/ai-features/`.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `feature` | char (20) | yes | One of: chat, summary, resume, job_text, report, ocr, checks, embedding |
+| `feature` | char (20) | yes | One of: chat, summary, resume, job_text, exam, report, ocr, checks, embedding |
 | `key` | link to AiKey |  |  |
 | `model` | char (120) |  |  |
 | `enabled` | boolean |  |  |

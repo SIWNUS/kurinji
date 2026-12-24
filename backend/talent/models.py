@@ -4,7 +4,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
 
-from core.fields import Money, choices
+from core.fields import EncryptedField, Money, choices
 from core.models import Base, Requestable
 
 
@@ -59,6 +59,8 @@ class Job(Base):
     external = models.BooleanField(default=True, help_text="Show on the careers site and feeds.")
     needs_projects = models.BooleanField(default=False, verbose_name="Ask for proof of projects", help_text="For software and design jobs. Without a working project link the project score is 0.")
     criteria = models.JSONField(default=dict, editable=False)
+    process = models.CharField(max_length=20, choices=[("four_rounds", "Online exam, online technical, technical at the office, HR"), ("no_exam", "Without the online exam, for trades tested by hand")], default="four_rounds", verbose_name="Selection rounds")
+    exam = models.ForeignKey("Exam", models.SET_NULL, null=True, blank=True, related_name="jobs", help_text="Leave empty to use the approved exam of the same designation.")
     status = models.CharField(max_length=20, choices=choices("draft", "open", "on_hold", "filled", "closed"), default="draft", db_index=True)
     posted_on = models.DateField(null=True, blank=True)
     closes_on = models.DateField(null=True, blank=True)
@@ -106,11 +108,12 @@ class Candidate(Base):
     referred_by = models.ForeignKey("people.Employee", models.SET_NULL, null=True, blank=True, related_name="+")
     employee = models.ForeignKey("people.Employee", models.SET_NULL, null=True, blank=True, related_name="+", editable=False)
     consent_at = models.DateTimeField(null=True, blank=True, editable=False)
+    joining = EncryptedField(blank=True, default="", editable=False, help_text="What the candidate gave for joining, as JSON.")
     talent_pool = models.BooleanField(default=False)
     pool_note = models.CharField(max_length=250, blank=True)
 
 
-STAGES = choices("applied", "screening", "shortlisted", "assessment", "interview", "hr_interview", "selected", "offered", "hired", "rejected", "withdrawn")
+STAGES = [("applied", "Applied"), ("screening", "Screening"), ("shortlisted", "Shortlisted"), ("assessment", "Online exam"), ("interview", "Online technical"), ("onsite", "Technical at the office"), ("hr_interview", "HR interview"), ("selected", "Selected"), ("offered", "Offered"), ("hired", "Hired"), ("rejected", "Rejected"), ("withdrawn", "Withdrawn")]
 
 
 class Application(Base):
@@ -125,7 +128,7 @@ class Application(Base):
     answers = models.JSONField(default=dict, editable=False, verbose_name="Given on the form")
     screening_note = models.TextField(blank=True)
     eligible = models.BooleanField(null=True, blank=True)
-    rejection_reason = models.CharField(max_length=30, choices=choices("not_eligible", "skills", "experience", "salary", "position_filled", "failed_assessment", "failed_verification", "candidate_declined", "other"), blank=True)
+    rejection_reason = models.CharField(max_length=30, choices=choices("not_eligible", "skills", "experience", "salary", "position_filled", "failed_assessment", "failed_interview", "failed_verification", "candidate_declined", "other"), blank=True)
     rejection_note = models.TextField(blank=True)
     shortlisted_on = models.DateField(null=True, blank=True, editable=False)
     selected_on = models.DateField(null=True, blank=True, editable=False)
@@ -174,13 +177,15 @@ class Screening(models.Model):
 
 class Interview(Base):
     application = models.ForeignKey(Application, models.CASCADE, related_name="interviews")
-    round = models.CharField(max_length=20, choices=choices("technical", "manager", "hr", "panel", "final"), default="technical")
+    round = models.CharField(max_length=20, choices=[("technical", "Technical, online"), ("onsite", "Technical, at the office"), ("hr", "HR"), ("manager", "Manager, extra"), ("panel", "Panel, extra"), ("final", "Final, extra")], default="technical")
     starts_at = models.DateTimeField()
     minutes = models.PositiveIntegerField(default=45)
     mode = models.CharField(max_length=20, choices=choices("in_person", "video", "phone"), default="in_person")
     place = models.CharField(max_length=250, blank=True, help_text="Room or meeting link.")
     panel: models.ManyToManyField = models.ManyToManyField("people.Employee", related_name="interviews")
     status = models.CharField(max_length=20, choices=choices("scheduled", "completed", "cancelled", "no_show"), default="scheduled")
+    result = models.CharField(max_length=10, choices=choices("passed", "failed"), blank=True, editable=False)
+    result_note = models.TextField(blank=True, editable=False)
     reply = models.CharField(max_length=20, choices=choices("waiting", "accepted", "declined", "other_time"), default="waiting", editable=False, verbose_name="Candidate's answer")
     reply_note = models.CharField(max_length=300, blank=True, editable=False)
     replied_at = models.DateTimeField(null=True, blank=True, editable=False)
@@ -241,7 +246,7 @@ class Offer(Requestable):
     grade = models.ForeignKey("org.Grade", models.PROTECT, null=True, blank=True)
     category = models.ForeignKey("org.EmployeeCategory", models.PROTECT)
     manager = models.ForeignKey("people.Employee", models.PROTECT, null=True, blank=True, related_name="+")
-    structure = models.ForeignKey("payroll.SalaryStructure", models.PROTECT)
+    structure = models.ForeignKey("payroll.SalaryStructure", models.PROTECT, blank=True, help_text="Empty: the default of the company, so only the CTC is needed.")
     annual_ctc = Money()
     breakup = models.JSONField(default=list, editable=False)
     over_budget = Money(editable=False, default=0, help_text="Yearly amount above the budget of the requisition.")
@@ -280,3 +285,78 @@ class CandidateDocument(Base):
 
     def __str__(self):
         return f"{self.type} of {self.candidate}"
+
+
+# ---------------------------------------------------------------- the online exam
+
+
+class Exam(Base):
+    """Multiple-choice questions on what a role must know. The marking compares answers with a key that a person approved."""
+
+    title = models.CharField(max_length=150)
+    designation = models.ForeignKey("org.Designation", models.SET_NULL, null=True, blank=True)
+    minutes = models.PositiveSmallIntegerField(default=30)
+    asked = models.PositiveSmallIntegerField(default=20, verbose_name="Questions asked", help_text="Drawn by chance for each candidate from all questions of the exam.")
+    pass_percent = models.PositiveSmallIntegerField(default=60)
+    days_open = models.PositiveSmallIntegerField(default=3, help_text="Days the candidate has to take it.")
+    status = models.CharField(max_length=20, choices=choices("draft", "approved", "retired"), default="draft")
+    approved_by = models.ForeignKey("core.User", models.SET_NULL, null=True, blank=True, related_name="+", editable=False)
+
+    def __str__(self):
+        return self.title
+
+
+class ExamQuestion(Base):
+    exam = models.ForeignKey(Exam, models.CASCADE, related_name="questions")
+    topic = models.CharField(max_length=80, blank=True)
+    text = models.TextField()
+    options = models.JSONField(default=list, help_text="Two to six answers.")
+    answer = models.PositiveSmallIntegerField(help_text="Number of the right answer, counted from 1.")
+    by_ai = models.BooleanField(default=False, editable=False, verbose_name="Written by AI")
+
+    def __str__(self):
+        return self.text[:80]
+
+
+class ExamSitting(Base):
+    """One attempt. The questions are frozen when it starts, so a later change of the exam does not touch it."""
+
+    application = models.ForeignKey(Application, models.CASCADE, related_name="sittings")
+    exam = models.ForeignKey(Exam, models.PROTECT, related_name="sittings")
+    status = models.CharField(max_length=20, choices=choices("invited", "started", "finished", "expired", "cancelled"), default="invited", db_index=True)
+    open_until = models.DateTimeField()
+    camera = models.BooleanField(default=True, help_text="Switch off for somebody who cannot use a camera.")
+    extra_minutes = models.PositiveSmallIntegerField(default=0, help_text="More time, for example because of a disability.")
+    started_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    questions = models.JSONField(default=list, editable=False)
+    answers = models.JSONField(default=dict, editable=False)
+    score = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Percent")
+    passed = models.BooleanField(null=True, blank=True)
+    face = EncryptedField(blank=True, default="", editable=False)
+    last_picture = models.DateTimeField(null=True, blank=True, editable=False)
+    flags = models.JSONField(default=list, editable=False)
+    review = models.CharField(max_length=20, choices=[("none", "Nothing unusual"), ("to_review", "Look at the signs"), ("accepted", "Accepted by a person"), ("not_accepted", "Not accepted")], default="none")
+    review_note = models.TextField(blank=True)
+
+    def __str__(self):
+        return f"{self.exam}: {self.application.candidate}"
+
+
+class ApplicationBlock(Base):
+    """Somebody who failed a round or turned an offer down cannot apply again for a while, for any job in the group."""
+
+    candidate = models.ForeignKey(Candidate, models.CASCADE, related_name="blocks")
+    application = models.ForeignKey(Application, models.SET_NULL, null=True, blank=True, related_name="+")
+    reason = models.CharField(max_length=20, choices=choices("declined_offer", "failed_round"))
+    detail = models.CharField(max_length=250, blank=True)
+    start = models.DateField(default=timezone.localdate)
+    until = models.DateField(db_index=True)
+    lifted_at = models.DateTimeField(null=True, blank=True)
+    lifted_by = models.ForeignKey("core.User", models.SET_NULL, null=True, blank=True, related_name="+")
+    lifted_note = models.CharField(max_length=250, blank=True)
+    refused = models.PositiveIntegerField(default=0, help_text="Applications refused because of this.")
+
+    def __str__(self):
+        return f"{self.candidate} until {self.until:%d %b %Y}"

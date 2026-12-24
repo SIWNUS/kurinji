@@ -11,6 +11,7 @@ app.conf.beat_schedule = {
     "daily": {"task": "core.tasks.daily", "schedule": crontab(hour=0, minute=20)},
     "hourly": {"task": "core.tasks.hourly", "schedule": crontab(minute=5)},
     "links": {"task": "core.tasks.check_links", "schedule": 600.0},
+    "exams": {"task": "core.tasks.close_exams", "schedule": 120.0},
     "retries": {"task": "core.tasks.retry_connectors", "schedule": 300.0},
 }
 if os.environ.get("DEMO_MODE") == "1":

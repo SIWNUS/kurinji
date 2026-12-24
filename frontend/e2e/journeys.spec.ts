@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { approve, as, create, iso, press, read, said } from "./help";
+import { approve, as, choose, create, iso, press, read, said } from "./help";
 
 test.setTimeout(170_000);
 const APPROVERS = ["manager", "hr_exec", "hr_head", "payroll", "payroll2", "management"];
@@ -31,6 +31,7 @@ test("from a requisition to a new employee", async ({ browser }) => {
   await r.getByRole("button", { name: "Edit" }).click();
   await r.getByRole("dialog").locator("[name=body]").fill("Check the quality of concrete and steel at the site.");
   await r.getByRole("dialog").locator("[name=external]").check();
+  await choose(r.getByRole("dialog"), /^Exam/, "Web developer: theory");
   await r.getByRole("dialog").getByRole("button", { name: "Save changes" }).click();
   await expect(r.getByRole("dialog")).toHaveCount(0);
   if ((await read(r, `r/jobs/${job}/`)).status !== "open") await press(r, "Open for applications");
@@ -49,31 +50,79 @@ test("from a requisition to a new employee", async ({ browser }) => {
   await expect(outside.locator("body")).toContainText("Your application is in");
 
   const app = (await read(r, `r/applications/?job=${job}`)).results[0].id;
-  for (const stage of ["screening", "shortlisted", "interview"]) {
-    await r.goto(`/r/applications/${app}`);
-    await press(r, "Move to a stage", { stage });
-  }
-  const interview = await create(r, `/r/interviews?new=1`, "interviews", { "@Application": "Asha Example", round: "technical", starts_at: `${iso(1)}T11:00`, minutes: "45", mode: "video" }, async (d) => { await d.getByLabel(/^Panel/).fill(own.code); await d.locator("[role=listbox] [role=option]").first().click(); });
-  await create(m, "/r/scorecards?new=1", "scorecards", { "@Interview": "Asha", recommendation: "yes", strengths: "Knows the test methods." }, async (d) => { for (const n of ["Knowledge", "Communication"]) await d.getByRole("group", { name: n }).getByRole("button", { name: "4" }).click(); });
-  await r.goto(`/r/interviews/${interview}`);
-  await press(r, "Mark as completed");
+  // Round one: the exam, taken by the candidate in the browser. The right answers come from the recruiter's own list.
   await r.goto(`/r/applications/${app}`);
-  await press(r, "Move to a stage", { stage: "selected" });
-  const structure = (await read(r, "r/salary-structures/options/")).at(0)?.label;
-  const offer = await create(r, "/r/offers?new=1", "offers", { "@Application": "Asha Example", "@Designation": "Site engineer", "@Grade": "Staff", "@Category": "Monthly staff", "@Manager": own.code, "@Structure": structure, annual_ctc: "540000", joining_on: iso(1), expires_on: iso(0) });
+  await press(r, "Invite to the online exam", { no_camera: true }); // the test camera shows no face, and an exam with a camera needs one
+  await outside.goto(await mailedLink(email, "token="));
+  await outside.getByRole("button", { name: "Open my application" }).click();
+  await outside.getByRole("link", { name: "Open the exam" }).click();
+  await outside.getByRole("button", { name: "Start the exam" }).click();
+  await expect(outside.getByRole("timer")).toBeVisible();
+  const key = Object.fromEntries((await read(r, "r/exam-questions/?page_size=200")).results.map((q: { text: string; options: string[]; answer: number }) => [q.text, q.options[q.answer - 1] ?? q.options[0]]));
+  for (;;) {
+    const text = (await outside.locator(".exam-q legend").textContent())!;
+    await outside.locator(".exam-a").filter({ hasText: key[text] }).first().click();
+    const next = outside.getByRole("button", { name: "Next question" });
+    if (!await next.count()) break;
+    await next.click();
+  }
+  await outside.locator("footer").getByRole("button", { name: "Hand in" }).click();
+  await outside.getByRole("dialog").getByRole("button", { name: "Hand in" }).click();
+  await expect(outside.getByText("Your exam is handed in")).toBeVisible();
+  await r.goto(`/r/applications/${app}`);
+
+  // Rounds two to four are arranged from the card, in their order.
+  for (const [round, mode] of [["technical", "video"], ["onsite", "in_person"], ["hr", "video"]]) {
+    await expect.poll(async () => (await read(r, `applications/${app}/rounds/`)).rounds.find((x: { key: string }) => x.key === round).state).toBe("open");
+    await r.goto(`/r/applications/${app}`);
+    const href = await r.getByRole("link", { name: "Arrange it" }).getAttribute("href");
+    expect(href).toContain(`round=${round}`);
+    const interview = await create(r, href!, "interviews", { starts_at: `${iso(1)}T11:00`, minutes: "45", place: "Meeting room 2" }, async (d) => { await d.getByLabel(/^Panel/).fill(own.code); await d.locator("[role=listbox] [role=option]").first().click(); });
+    expect((await read(r, `r/interviews/${interview}/`)).mode).toBe(mode);
+    if (round === "technical") await create(m, "/r/scorecards?new=1", "scorecards", { "@Interview": "Asha", recommendation: "yes", strengths: "Knows the test methods." }, async (d) => { for (const n of ["Knowledge", "Communication"]) await d.getByRole("group", { name: n }).getByRole("button", { name: "4" }).click(); });
+    await r.goto(`/r/interviews/${interview}`);
+    await press(r, "Passed", { note: "Good answers." });
+  }
+  await r.goto(`/r/applications/${app}`);
+  expect((await read(r, `r/applications/${app}/`)).stage).toBe("selected");
+  const offer = await create(r, "/r/offers?new=1", "offers", { "@Application": "Asha Example", "@Designation": "Site engineer", "@Grade": "Staff", "@Category": "Monthly staff", "@Manager": own.code, annual_ctc: "540000", joining_on: iso(1), expires_on: iso(0) });
   await approve(browser, r, "offers", offer, "Asha", APPROVERS);
   await r.goto(`/r/offers/${offer}`);
   await press(r, "Send to candidate");
 
-  await outside.goto(await mailedLink(email, "token="));
-  await outside.getByRole("button", { name: "Open my application" }).click();
+  await outside.goto(await mailedLink(email, "token=")); // still signed in from the exam
   await expect(outside.locator("#main h1")).toBeVisible();
   await outside.getByRole("link", { name: "Read and answer" }).click();
   await press(outside, "Accept this offer", { name: "Asha Example" });
 
+  // The candidate gives the details and papers once. When the last paper is checked, the staff record makes itself.
+  await outside.goto("/joining");
+  const details: Record<string, string> = { "Date of birth": "1998-05-05", "Father's or mother's name": "Kumar Example", "Permanent address with PIN code": "1 Lake Road, Chennai 600001", "Whom should we call?": "Kumar Example", "Relation to you": "Father", "Their phone": "9000000011", PAN: "ABCDE1234F", Bank: "Example Bank", "Name on the account": "Asha Example", "Account number": "123456789012", IFSC: "EXAM0001234" };
+  for (const [label, value] of Object.entries(details)) await outside.getByLabel(label).first().fill(value);
+  for (const [name, value] of [["gender", "female"], ["marital_status", "single"], ["parent", "father"]]) await outside.locator(`[name=${name}]`).selectOption(value);
+  await outside.getByRole("button", { name: "Save my details" }).click();
+  await outside.getByRole("button", { name: "Go home" }).click();
+  await r.goto(`/r/offers/${offer}`);
+  const missing = (await read(r, `offers/${offer}/missing/`)).missing.length;
+  expect(missing).toBeGreaterThan(0);
+  await expect(r.getByText(`${missing} missing`)).toBeVisible();
+  // The home screen names each paper, and its button opens the upload with the right type.
+  for (;;) {
+    await outside.goto("/");
+    await expect(outside.locator("#main h1")).toBeVisible();
+    const upload = outside.getByRole("link", { name: "Upload", exact: true }).and(outside.locator('[href*="type="]'));
+    if (!await upload.count()) break;
+    await upload.first().click();
+    const box = outside.getByRole("dialog");
+    await box.locator("[type=file]").setInputFiles({ name: "paper.pdf", mimeType: "application/pdf", buffer: PDF });
+    await expect(box.getByRole("link", { name: "paper.pdf" })).toBeVisible();
+    const sent = outside.waitForResponse((x) => x.request().method() === "POST" && x.url().endsWith("/api/r/candidate-documents/"));
+    await box.locator("[type=submit]").click();
+    const paper = (await (await sent).json()).id;
+    await r.goto(`/r/candidate-documents/${paper}`);
+    await press(r, "Verify");
+  }
   const h = await as(browser, "hr_exec");
-  await h.goto(`/r/offers/${offer}`);
-  await press(h, "Create the employee");
   const e = (await read(h, "r/employees/?q=Asha&sort=-code")).results.find((x: { first_name: string; last_name: string }) => x.first_name === "Asha" && x.last_name === "Example");
   expect(e.status).toBe("pre_joining");
   await h.goto(`/people/${e.id}`);

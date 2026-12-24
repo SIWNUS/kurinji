@@ -140,7 +140,7 @@ def manpower(p):
     p.chart("Shortage (−) and excess (+), by site", "bar", [r[0] for r in rows], [("Difference", [r[1][1] - r[1][0] for r in rows])])
 
 
-STAGE_ORDER = ["applied", "screening", "shortlisted", "assessment", "interview", "hr_interview", "selected", "offered", "hired"]
+STAGE_ORDER = ["applied", "screening", "shortlisted", "assessment", "interview", "onsite", "hr_interview", "selected", "offered", "hired"]
 
 
 def funnel(p):

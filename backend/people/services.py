@@ -116,3 +116,80 @@ def probation_end(employee):
 
 def notice_days(employee):
     return employee.grade.notice_days if employee.grade else 30
+
+
+# ---------------------------------------------------------------- probation to appointment
+
+
+def pay_now(e):
+    """The present pay as the letters print it."""
+    from decimal import Decimal
+
+    from payroll.models import SalaryComponent
+    from talent.flows import salary_table
+
+    s = e.salaries.order_by("-start", "-id").first()
+    if not s:
+        return {"annual_ctc": "", "salary_table": ""}
+    if s.daily_rate:
+        return {"annual_ctc": f"₹{s.daily_rate:,.0f} for each day worked", "salary_table": ""}
+    names = dict(SalaryComponent.objects.values_list("code", "name"))
+    return {"annual_ctc": f"₹{s.annual_ctc:,.0f}", "salary_table": salary_table([{"name": names.get(k, k), "monthly": v, "yearly": str(Decimal(v) * 12)} for k, v in s.amounts.items()])}
+
+
+def confirm(e, user=None):
+    """The probation is over: the person is accepted, and gets the appointment letter to sign."""
+    from core.letters import issue
+
+    if e.confirmed_on:
+        return None
+    with atomic():
+        e.confirmed_on = max((e.probation_end + datetime.timedelta(days=1)) if e.probation_end else timezone.localdate(), e.joined_on)
+        e.save()
+        return issue("appointment", employee=e, company=e.company, user=user, extra={"confirmed_on": e.confirmed_on, **pay_now(e)},
+                     tell=(f"You are accepted, {e.first_name}. Please sign your appointment letter", f"Your probation is complete and you are accepted from {e.confirmed_on:%d %B %Y}. Your appointment letter is ready. Sign it online, or print it, sign it and upload the scan."))
+
+
+def held(e):
+    """Why somebody is not confirmed without a person: an exit, or a review that says otherwise."""
+    if e.status == "on_notice" or e.exits.exclude(status__in=["rejected", "withdrawn", "cancelled"]).exists():
+        return "an exit is open"
+    r = e.probation_reviews.exclude(status__in=["rejected", "withdrawn", "cancelled"]).order_by("-id").first()
+    if r and r.decision in ("extend", "end") and (r.status != "approved" or r.decision == "end"):
+        return "the review does not recommend it"
+    return ""
+
+
+def confirm_due(today):
+    """Confirms everybody whose probation ended, up to a month back. Older open cases are left to HR."""
+    from core.access import users_with_role
+    from core.notify import notify
+    from talent.rounds import option
+
+    if not option("confirm_by_itself", True):
+        return 0
+    n = 0
+    rows = Employee.objects.filter(status__in=["active", "on_notice"], confirmed_on__isnull=True, probation_end__lt=today, probation_end__gte=today - datetime.timedelta(days=31), contractor__isnull=True).select_related("company", "grade", "category")
+    for e in rows:
+        why = held(e)
+        if not why:
+            confirm(e)
+            n += 1
+        elif e.probation_end == today - datetime.timedelta(days=1):
+            notify(users_with_role("hr_exec", e.company_id, e.site_id), f"Not confirmed: {e}", f"The probation ended, but {why}. Decide now.", f"/r/employees/{e.pk}", "alert")
+    return n
+
+
+def remind_unsigned(today):
+    """Letters that change somebody's employment are asked for again after 3, 7 and 14 days."""
+    from core.access import users_with_role
+    from core.models import Letter
+    from core.notify import notify, users_of
+
+    n = 0
+    for x in Letter.objects.filter(template__key__in=["probation", "appointment"], status="issued", employee__status__in=["pre_joining", "active"], issued_at__date__in=[today - datetime.timedelta(days=d) for d in (3, 7, 14)]).select_related("employee"):
+        notify(users_of([x.employee]), f"Please sign: {x.subject}", "Sign it online, or upload the signed scan.", f"/letter/{x.pk}", "letter")
+        if x.issued_at.date() <= today - datetime.timedelta(days=14):
+            notify(users_with_role("hr_exec", x.employee.company_id, x.employee.site_id), f"Not signed for two weeks: {x.subject}, {x.employee}", "Ask them to sign, or to upload the scan.", f"/r/employees/{x.employee_id}", "letter")
+        n += 1
+    return n

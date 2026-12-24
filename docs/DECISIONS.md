@@ -77,3 +77,20 @@ One line each: what was unclear, and what was chosen.
 - AI must quote the resume for each requirement. The server checks that the words are there and works out the score itself. Without AI only words are compared, and that part stops at 85.
 - The score is 70% fit with the job and 30% projects. A missing link limits it to 40. A project score is shown only if there are links, or if the job asks for proof of projects.
 - A request above the manpower plan is refused. If no plan covers the position, the approvers are told so. A replacement takes no extra place.
+- Four rounds come before an offer, in this order: online exam, online technical interview, technical discussion at the office, HR call. A job can be opened without the exam, for example for labour; the three interviews always stay.
+- The exam is marked by the server against a key that a person approved. AI may draft questions, and only approved exams can be used.
+- Camera and page signs during an exam (no face, two faces, page left) are only notes with a picture. A person accepts the exam or not, with a reason. Pictures are deleted after 30 days.
+- Somebody who fails a round or turns our offer down cannot apply for any job of the group for three months. The person is found by email or phone. A refused attempt is told the date. Only the HR head can lift it, with a reason.
+- A resume that is turned down before any round does not start the pause, because only the four rounds and a refused offer were asked for.
+- The letter at joining says “selected, on probation”. It still carries the particulars that rule 6 of the OSH&WC (Central) Rules, 2026 asks for, because nobody may be employed without them.
+- The appointment letter goes out by itself the day after the probation. A review that says “extend” or “end”, or an open exit, stops it, and HR is told. Cases older than a month are left to HR.
+- “Full member of staff” starts when the appointment letter is signed, online or on paper with the scan uploaded. HR gets the news and can look at the scan.
+- Staff records make themselves when the details, the mandatory papers and the background checks are complete. HR confirms only the arrival on the first day. The button to do it earlier stays.
+- Letters copied from paper: the text reader copies words and layout, and HR confirms which words belong to one person. The original is deleted afterwards, because it is somebody's letter.
+- A new font or colour does not need a new version of a letter; new words do. Issued letters never change.
+- A form answer keeps the questions it was answered with, so HR can change a form at any time.
+- Forms ask for the last four Aadhaar digits only. Where an official form wants the whole number, it is written on the print by hand.
+- A company's own payroll rule stands before the general rule, from its date. The general rule stays visible beside it. The system does not judge whether a company's value is lawful.
+- The CTC preview on the payment settings is calculated by the payroll engine itself, for an invented person who works the whole tax year.
+- Only signing out removes the sign-in cookie, so that a late answer to an ended session cannot end a new one.
+- Candidates can read the list of document types, and their home screen has one upload button for each missing paper.

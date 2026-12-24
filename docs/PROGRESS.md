@@ -12,6 +12,9 @@ All 32 modules, shared services, AI, careers site, connectors, shared phone, gat
 ## Hiring checks
 Built: resume check with score, link checks, form against resume, interview answers, boards on the job page, plan, budget and interview rules. Not tried with a real AI key, a real job board or a real applicant. See `talent/screening.py`, `talent/links.py` and `DECISIONS.md`.
 
+## From exam to full member of staff
+Four rounds with an online exam (`talent/rounds.py`, `talent/exams.py`), three months' pause, joining details and automatic staff record (`talent/joining.py`), probation and appointment letters (`people/services.py`), letters read from scans (`core/letter_import.py`), forms with versions (`core/forms.py`), payment settings for each company (`payroll/settings_view.py`).
+
 ## Demo
 Built in: one command, one-press sign-in, a guided story and data that stays up to date. See `DEMO.md`. The story is `backend/seed/story.py`.
 

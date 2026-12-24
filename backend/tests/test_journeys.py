@@ -100,12 +100,16 @@ def test_requisition_to_joining(web, w, monkeypatch):
     from talent.careers import intake
 
     app = intake(Job.objects.get(pk=job["id"]), {"name": "Meera Example", "email": "meera@example.com", "phone": "9000000001"})
+    from .test_talent import interviewed
+
+    interviewed({"id": app.pk}, but=["technical", "onsite", "hr"])
     for stage in ("screening", "shortlisted", "interview"):
         r.send("post", f"r/applications/{app.pk}/do/move/", {"stage": stage})
     start = timezone.now() + datetime.timedelta(days=1)
     iv = r.send("post", "r/interviews/", {"application": app.pk, "round": "technical", "starts_at": start.isoformat(), "minutes": 60, "mode": "video", "panel": [head.pk]})
     m.send("post", "r/scorecards/", {"interview": iv["id"], "recommendation": "yes", "scores": {"Technical": 4, "Communication": 4}, "strengths": "Knows the work"})
-    r.send("post", f"r/interviews/{iv['id']}/do/complete/")
+    r.send("post", f"r/interviews/{iv['id']}/do/pass/")
+    interviewed({"id": app.pk}, but=["exam", "technical"])
     r.send("post", f"r/applications/{app.pk}/do/move/", {"stage": "selected"})
     from talent.models import Application as A
 

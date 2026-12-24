@@ -29,6 +29,7 @@ class Employee(Base):
     left_on = models.DateField(null=True, blank=True, db_index=True)
     probation_end = models.DateField(null=True, blank=True)
     confirmed_on = models.DateField(null=True, blank=True)
+    appointed_on = models.DateField(null=True, blank=True, help_text="The day the appointment letter was signed.")
     previous = models.ForeignKey("self", models.SET_NULL, null=True, blank=True, related_name="rehires", help_text="The earlier employment of a rehired person.")
     rehire_eligible = models.BooleanField(default=True)
     rehire_note = models.CharField(max_length=250, blank=True)

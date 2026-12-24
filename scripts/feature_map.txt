@@ -560,6 +560,25 @@
 + Recruitment | Interview before selection | Nobody is selected without a completed interview | applications,/pipeline | H:interview_before
 + Offers | Approval above the budget | Management also approves an offer above the budget of the requisition | offers | H:interview_before
 + Planning | Requests fit the manpower plan | A request above the approved plan is refused with the numbers | requisitions | H:fit_the_manpower_plan
++ Recruitment | Online exam before the interviews | Invited by itself after a good resume score; marked by the server; the score decides | exams,/pipeline | X:a_good_exam_moves
++ Recruitment | Four rounds in their order | Exam, online technical, technical at the office, HR call; an offer only after all four | applications,interviews | X:rounds_open_in_order
++ Recruitment | Three months' pause | Somebody who failed a round or turned us down cannot apply for any job; kept and audited | paused-candidates | X:hr_round_by_phone
++ Onboarding | Joining details given once | Personal, bank and family details from the candidate, encrypted | offers | W:the_staff_record_makes
++ Onboarding | The staff record makes itself | Staff code, account, salary, bank and letter as soon as details, papers and checks are complete | offers,employees | W:the_staff_record_makes
++ Onboarding | Selection and probation letter | Sent at joining instead of the appointment letter, with the particulars the law asks for | letters | W:the_staff_record_makes
++ Probation | Appointment letter by itself | Mail and letter the day after the probation, unless a review or exit says otherwise | letters,employees | W:probation_ends_in
++ Letters | Signing online or on paper | Type the name, or print, sign and upload the scan; then a full member of staff | letters | W:probation_ends_in
++ Letters | Reminders for unsigned letters | After 3, 7 and 14 days | letters | W:unsigned_letters
++ Letters | Copy an existing letter from a scan | Reads scans, photos, PDF and Word; finds names, dates and amounts; keeps words and layout | letter-templates | W:a_scanned_letter
++ Letters | Read Word files and corrected prints | Placeholders on a printed template are recognised again | letter-templates | W:word_pdf_and
++ Letters | Font and colour, and Edit content | The look changes at once; new words make a new version; a company can have its own text | letter-templates | W:a_scanned_letter
++ Self-service | Forms written and changed by HR | Files, texts to read, answers filled in from the record, signature, versions | forms | W:hr_writes_changes
++ Onboarding | Joining forms from the law | Gratuity nomination (Form III), ESI and provident fund family details, consent | forms | W:the_official_starting
++ Payroll | Payment settings for each company | Every rule on one screen, editable, with the general rule beside it | /payment-settings | Q:each_company_can
++ Payroll | Payroll uses the rules of the company | | payroll-runs | Q:a_payroll_run_uses
++ Payroll | Only the CTC is entered | The default structure of the company splits it | salaries,offers | Q:only_the_ctc
++ Payroll | CTC with the employer's share inside | Provident fund and ESI of the employer come out of the CTC | salary-structures | Q:the_ctc_can_include
++ Payroll | Try a CTC | Pay, deductions, take-home and employer cost from the payroll engine | /payment-settings | Q:the_preview_is
 + Guidance | Demo mode | One press opens the product as any invented person; off unless the server is started for a demo | / | D:one_press
 + Guidance | Guided demo | A story of twelve screens with what to say and do | / | D:every_step
 + Guidance | Living demo data | The day fills up while the demo runs, and missed days are added | / | D:day_fills_up

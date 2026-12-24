@@ -56,7 +56,15 @@ The same facts side by side.
 
 Lists interviews you have access to. Press a row to open it.
 
-### Assessments
+### Exams
+
+Lists exams you have access to. Press a row to open it.
+
+### Paused candidates
+
+Lists paused candidates you have access to. Press a row to open it.
+
+### Hand-recorded tests
 
 Lists technical assessments you have access to. Press a row to open it.
 

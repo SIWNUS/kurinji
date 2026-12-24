@@ -11,6 +11,7 @@ from core.dates import DAY, add_months, at, days, tax_year
 from core.db import atomic, current_db, use_db
 
 from . import demo_text as T
+from . import exams
 
 D, IST = datetime.date, "Asia/Kolkata"
 ROLES = {"employee": "Employee", "manager": "Manager", "recruiter": "Recruiter", "hr_exec": "HR executive", "payroll": "Payroll", "payroll2": "Payroll checker", "hr_head": "HR head", "management": "Management", "site_supervisor": "Site supervisor", "sysadmin": "System admin", "candidate": "Candidate"}
@@ -317,7 +318,8 @@ class Demo:
             return s
 
         self.struct = {"corp": structure("Corporate staff", [("BASIC", "percent_ctc", 45, None), ("HRA", "percent_of", 40, "BASIC"), ("CONV", "fixed", 1600, None), ("SPECIAL", "balance", 0, None)] if "CONV" in comp else [("BASIC", "percent_ctc", 45, None), ("HRA", "percent_of", 40, "BASIC"), ("SPECIAL", "balance", 0, None)]),
-                       "site": structure("Site staff", [("BASIC", "percent_ctc", 50, None), ("HRA", "percent_of", 30, "BASIC"), ("SITE", "percent_of", 15, "BASIC"), ("SPECIAL", "balance", 0, None)]), "daily": structure("Daily wage", [("BASIC", "percent_ctc", 100, None)], category=self.cat["DAILY"]), "stipend": structure("Trainee stipend", [("BASIC", "percent_ctc", 60, None), ("SPECIAL", "balance", 0, None)], category=self.cat["TRAINEE"])}
+                       "site": structure("Site staff", [("BASIC", "percent_ctc", 50, None), ("HRA", "percent_of", 30, "BASIC"), ("SITE", "percent_of", 15, "BASIC"), ("SPECIAL", "balance", 0, None)]), "daily": structure("Daily wage", [("BASIC", "percent_ctc", 100, None)], category=self.cat["DAILY"], is_default=True), "stipend": structure("Trainee stipend", [("BASIC", "percent_ctc", 60, None), ("SPECIAL", "balance", 0, None)], category=self.cat["TRAINEE"], is_default=True)}
+        SalaryStructure.objects.filter(pk=self.struct["corp"].pk).update(is_default=True)
         band = {"W1": (190, 230), "W2": (230, 330), "S1": (320, 620), "S2": (560, 980), "M1": (1300, 2100), "M2": (2600, 3900), "L1": (6200, 6300)}
         april = D(self.first.year + (self.first.month > 4), 4, 1)
         rows, r = [], self.rnd
@@ -521,6 +523,8 @@ class Demo:
         req = Requisition.objects.create(title="Web developer", company=site.company, site=site, department=self.dept["IT"], designation=self.desig["EXE"], openings=1, needed_by=t + DAY * 40, budget_ctc=900000, justification="Site reports on the phone", requested_by=self.heads["HR"], status="approved", approved_on=t - DAY * 30)
         job = Job.objects.create(requisition=req, title=req.title, slug="web-developer", company=site.company, site=site, department=req.department, openings=1, skills=["Python", "Django", "React", "PostgreSQL"], min_experience=3, status="open", posted_on=t - DAY * 20, closes_on=t + DAY * 30, recruiter=me, needs_projects=True,
                                  body="You will build the tools our sites use every day.\n\n## What you need\n- 3 years of experience\n- Python, Django, React and PostgreSQL\n- Links to projects of your own")
+        self.exam["Web developer"] = job.exam = exams.add("Web developer", me)
+        job.save()
         repo = dict(fork=False, empty=False, language="Python", stars=3, created=str(t - DAY * 500), pushed=str(t - DAY * 9), commits=184, readme=2400)
         look = [timezone.now() - DAY * n for n in (4, 3.95, 3)]
         yes = [{"at": x.isoformat(), "result": "ok", "note": "Public repository."} for x in look[::2]]
@@ -539,24 +543,33 @@ class Demo:
                                          resume_text=f"{says or name}\n{'other@example.com' if says else mail}\n{'' if says else f'92000{n:05d}'}\nDeveloper, Example Works, {dates}\n{work if says else text}\n{url if link else ''}")
             app = Application.objects.create(job=job, candidate=c, reference=f"W{i:05d}", stage="applied", applied_on=t - DAY * 5, stage_since=timezone.now() - DAY * (i % 4), channel=channel, answers={"name": name, "email": mail, "experience_years": str(years)})
             Screening.objects.create(application=app, links=[{"url": url, "kind": "repo", "given": False, "fixed": True, "checks": checks, "facts": facts}] if link else [])
+            if i == 0:  # passed the exam, and waits for the first technical interview
+                exams.sat(app, job.exam, 7, 1)
+                Application.objects.filter(pk=app.pk).update(stage="interview")
+            elif i == 3:  # a good mark, with signs for a person to look at
+                exams.sat(app, job.exam, 8, 1, [("left_page", 11, 4), ("several", 8, 2)])
+                Application.objects.filter(pk=app.pk).update(stage="assessment")
 
     def hiring(self):
         from django.utils.text import slugify
 
         from core import workflow
-        from talent import flows, screening
-        from talent.models import Agency, Application, Candidate, Interview, Job, JobDescription, Offer, Requisition, Scorecard
+        from core.letters import issue
+        from people import services as people
+        from talent import flows, joining, rounds, screening
+        from talent.models import Agency, Application, Candidate, Interview, Job, JobDescription, Offer, Requisition, Scorecard, Verification
 
         r, t, me = self.rnd, self.today, self.users["recruiter"]
         Agency.objects.create(name="Sample Search Partners", contact="Contact three", fee_percent=Decimal("8.33"), agreement_end=t + DAY * 200)
         sites = ["CBE", "HSR", "HO", "PNQ", "NSK", "HO", "BLR", "HYD"]
+        self.exam = {k: exams.add(k, me) for k in ("Site engineer", "Accounts executive")}
         panel = [self.site_mgr["CBE"], self.heads["PROJ"], self.heads["HR"], self.staff["hr_exec"][1]]
         for i, ((title, des, dept, skills, years), s) in enumerate(zip(T.JOBS, sites)):
             site = self.site[s]
             req = Requisition.objects.create(title=title, company=site.company, site=site, department=self.dept[dept], designation=self.desig[des], openings=r.choice([1, 2, 3]), needed_by=t + DAY * 45, budget_ctc=900000, justification="Work order growth", requested_by=self.site_mgr.get(s), status="approved", approved_on=t - DAY * 40)
             body = f"You will work at our {site.name} with an experienced team.\n\n## What you will do\n- Plan and finish daily work safely\n- Keep records up to date\n- Work with other teams\n\n## What you need\n- {years} years of experience\n- {', '.join(skills)}"
             jd = JobDescription.objects.create(title=title, designation=self.desig[des], summary=f"{title} at {site.name}", responsibilities="Plan and finish daily work safely", requirements=", ".join(skills), skills=skills, min_experience=years)
-            job = Job.objects.create(requisition=req, description=jd, title=title, slug=slugify(f"{title}-{site.city}-{i + 1}"), company=site.company, site=site, department=self.dept[dept], openings=req.openings, body=body, skills=skills, min_experience=years, salary_min=350000, salary_max=900000, show_salary=i % 2 == 0, internal=True, external=True, status="open", posted_on=t - DAY * r.randrange(5, 60), closes_on=t + DAY * 30, recruiter=me, promotion_criteria="One year in your present role")
+            job = Job.objects.create(requisition=req, description=jd, title=title, slug=slugify(f"{title}-{site.city}-{i + 1}"), company=site.company, site=site, department=self.dept[dept], openings=req.openings, body=body, skills=skills, min_experience=years, salary_min=350000, salary_max=900000, show_salary=i % 2 == 0, exam=self.exam.get(title), process="four_rounds" if title in self.exam else "no_exam", internal=True, external=True, status="open", posted_on=t - DAY * r.randrange(5, 60), closes_on=t + DAY * 30, recruiter=me, promotion_criteria="One year in your present role")
             for k in range(18 if self.size >= 300 else 7):
                 n = i * 100 + k
                 name = f"{r.choice(T.FEMALE + T.MALE)} {r.choice(T.LAST)}"
@@ -567,15 +580,25 @@ class Demo:
                 if c.source == "referral":
                     c.referred_by = r.choice(self.staff["hr_exec"])
                     c.save()
-                stage = r.choices(["applied", "screening", "shortlisted", "interview", "hr_interview", "selected", "rejected", "withdrawn"], [30, 15, 15, 14, 6, 5, 12, 3])[0]
+                stage = r.choices(["applied", "screening", "shortlisted", "interview", "onsite", "hr_interview", "selected", "rejected", "withdrawn"], [30, 15, 15, 9, 6, 5, 5, 12, 3])[0]
+                if i < 3 and k == 0:
+                    stage = "selected"  # three offers are shown further down
                 app = Application.objects.create(job=job, candidate=c, reference=f"D{n:05d}", stage=stage, applied_on=t - DAY * r.randrange(1, 50), rejection_reason="skills" if stage == "rejected" else "", stage_since=timezone.now() - DAY * r.randrange(0, 16))
-                if stage in ("interview", "hr_interview", "selected"):
-                    done = stage != "interview" or k % 2
-                    iv = Interview.objects.create(application=app, round="technical", starts_at=at(t - DAY * r.randrange(2, 12), datetime.time(11), IST) if done else at(t + DAY * r.randrange(1, 6), datetime.time(r.choice([10, 12, 15])), IST), minutes=45, mode="video", place="Video call", status="completed" if done else "scheduled")
+                path = [r for r, _, _ in rounds.ROUNDS if r != "exam"]
+                now_at = {"interview": 0, "onsite": 1, "hr_interview": 2, "selected": 3}.get(stage)
+                if now_at is not None and job.exam_id:
+                    exams.sat(app, job.exam, r.randrange(5, 9), 14)
+                if stage == "rejected" and k % 2:
+                    app.rejection_reason = "failed_interview"
+                    app.save()
+                    rounds.block(app, "failed_round", f"{job}: failed interview.")
+                for x, key in enumerate(path[:min(now_at + 1, 3)] if now_at is not None else []):
+                    done = x < now_at
+                    iv = Interview.objects.create(application=app, round=key, result="passed" if done else "", starts_at=at(t - DAY * (12 - 4 * x - r.randrange(2)), datetime.time(11), IST) if done else at(t + DAY * r.randrange(1, 6), datetime.time(r.choice([10, 12, 15])), IST), minutes=45, mode={"onsite": "in_person"}.get(key, "video"), place="Meeting room 2" if key == "onsite" else "Video call", status="completed" if done else "scheduled")
                     iv.panel.set(panel[:2])
                     if done:
                         for p in panel[:2]:
-                            Scorecard.objects.create(interview=iv, interviewer=p, scores={"Knowledge": r.randrange(2, 6), "Communication": r.randrange(2, 6), "Safety": r.randrange(2, 6)}, strengths="Clear about past work", concerns="Little experience with planning tools", recommendation=r.choice(["yes", "strong_yes", "no"]))
+                            Scorecard.objects.create(interview=iv, interviewer=p, scores={"Knowledge": r.randrange(2, 6), "Communication": r.randrange(2, 6), "Safety": r.randrange(2, 6)}, strengths="Clear about past work", concerns="Little experience with planning tools", recommendation=r.choice(["yes", "strong_yes"]))
         self.developers(me)
         for app in Application.objects.exclude(stage="hired").select_related("candidate", "job"):
             screening.run(app, online=False)
@@ -593,7 +616,6 @@ class Demo:
         from core.models import User
 
         picked = list(Application.objects.filter(stage="selected").select_related("job__department", "candidate").order_by("pk")[:3])
-        picked += list(Application.objects.filter(stage="interview").select_related("job", "candidate").order_by("pk")[:3 - len(picked)])
         for i, app in enumerate(picked):
             o = Offer(application=app, designation=app.job.requisition.designation, grade=app.job.requisition.designation.grade, category=self.cat["STAFF"], manager=self.site_mgr.get(app.job.site.code), structure=self.struct["site"], annual_ctc=540000, joining_on=t + DAY * 25, expires_on=t + DAY * 7)
             o.breakup = flows.breakup_rows(o.structure, o.annual_ctc)
@@ -609,8 +631,17 @@ class Demo:
                 u.set_password(self.password)
                 u.save()
                 self.users["candidate"] = u
+            elif i == 1:  # accepted, and nearly ready to become a member of staff by itself
+                o.status = "approved"
+                o.save()
+                flows.move(app, "offered", me)
+                Offer.objects.filter(pk=o.pk).update(response="accepted", sent_at=timezone.now() - DAY * 3, responded_at=timezone.now() - DAY, accepted_name=app.candidate.name)
+                joining.save(app.candidate, T.JOINING | {"account_holder": app.candidate.name})
+                Verification.objects.create(application=app, kind="employment", contact="Example Works")
             else:
                 workflow.submit("offer", o, me)
+        for e in [e for e in self.everyone if e.status == "active" and not e.confirmed_on and e.category.code == "STAFF" and e.probation_end and e.probation_end > t][:6]:
+            issue("probation", employee=e, user=me, extra=people.pay_now(e))
         req = Requisition.objects.create(title="Crane operator", company=self.co["VIN"], site=self.site["CBE"], department=self.dept["PROJ"], designation=self.desig["OPR"], openings=2, needed_by=t + DAY * 30, budget_ctc=360000, justification="Second crane arrives next month", requested_by=self.site_mgr["CBE"])
         workflow.submit("requisition", req, self.users["manager"])
 

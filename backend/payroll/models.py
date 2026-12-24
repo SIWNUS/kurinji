@@ -45,6 +45,8 @@ class SalaryStructure(Base):
     company = models.ForeignKey("org.Company", models.CASCADE, null=True, blank=True)
     grade = models.ForeignKey("org.Grade", models.SET_NULL, null=True, blank=True)
     category = models.ForeignKey("org.EmployeeCategory", models.SET_NULL, null=True, blank=True)
+    is_default = models.BooleanField(default=False, verbose_name="Use it when only the CTC is entered", help_text="One for each company, grade and category. The closest match is used.")
+    employer_in_ctc = models.BooleanField(default=False, verbose_name="The CTC includes the employer's provident fund and ESI", help_text="The balance component is lowered by the employer's share, so that everything together is the CTC.")
     active = models.BooleanField(default=True)
 
 
@@ -67,7 +69,7 @@ class EmployeeSalary(Base):
     """Effective-dated pay. A revision closes the old row and opens a new one."""
 
     employee = models.ForeignKey("people.Employee", models.CASCADE, related_name="salaries")
-    structure = models.ForeignKey(SalaryStructure, models.PROTECT)
+    structure = models.ForeignKey(SalaryStructure, models.PROTECT, blank=True, help_text="Empty: the default of the company.")
     start = models.DateField(db_index=True)
     end = models.DateField(null=True, blank=True)
     annual_ctc = Money()
@@ -87,6 +89,7 @@ class StatutoryRule(Base):
     """Every statutory number lives here, with its dates and its source. None is written into code."""
 
     key = models.CharField(max_length=40, db_index=True)
+    company = models.ForeignKey("org.Company", models.CASCADE, null=True, blank=True, related_name="+", help_text="Empty for the rule of the law. A row for a company is used there instead.")
     jurisdiction = models.CharField(max_length=80, blank=True, help_text="Empty for all India; a state code; or STATE/Local body.")
     start = models.DateField()
     end = models.DateField(null=True, blank=True)

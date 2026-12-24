@@ -113,3 +113,7 @@ Skills: {skills}
 Worked at {employer} from {start} to 2026. {work}
 Education: {degree}
 """
+
+# Invented details of a person who has accepted an offer.
+JOINING = {"birth_date": "1998-05-05", "gender": "female", "marital_status": "single", "parent_name": "Kumar Example", "parent": "father", "blood_group": "O+", "permanent_address": "1 Lake Road, Chennai 600001", "emergency_name": "Kumar Example", "emergency_relation": "Father", "emergency_phone": "9000000011",
+           "pan": "ABCDE1234F", "aadhaar_last4": "1234", "uan": "", "bank_name": "Example Bank", "account_number": "123456789012", "ifsc": "EXAM0001234"}

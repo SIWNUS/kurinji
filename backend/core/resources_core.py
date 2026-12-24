@@ -10,6 +10,7 @@ from . import workflow as wf
 from .automation import ACTIONS, TRIGGERS
 from .conditions import OPS
 from .errors import Problem
+from .forms import FILLS, waiting
 from .resources import REGISTRY, Action, F, Resource, register, simple
 
 ADMIN = {"sysadmin": "all:vcud", "hr_head": "all:vcud"}
@@ -231,17 +232,17 @@ simple("automation-runs", m.AutomationRun, "platform", {"hr_head": "all:v", "sys
 
 # ---------------------------------------------------------------- letters
 
-PAY_LETTERS = ["offer", "appointment", "salary-revision", "settlement", "salary-proposal"]
+PAY_LETTERS = ["offer", "appointment", "probation", "salary-revision", "settlement", "salary-proposal"]
 
 
 def new_template_version(obj, user, data):
     last = m.LetterTemplate.objects.filter(key=obj.key).order_by("-version").first()
-    n = m.LetterTemplate.objects.create(key=obj.key, name=obj.name, stage=obj.stage, subject=obj.subject, body=obj.body, version=last.version + 1, active=False, requires_signature=obj.requires_signature, created_by=user)
+    n = m.LetterTemplate.objects.create(key=obj.key, name=obj.name, stage=obj.stage, subject=obj.subject, body=obj.body, version=last.version + 1, active=False, requires_signature=obj.requires_signature, company=obj.company, look=obj.look, created_by=user)
     return {"detail": f"Version {n.version} was created. Edit it, then make it active.", "open": f"/r/letter-templates/{n.pk}"}
 
 
 def activate_template(obj, user, data):
-    m.LetterTemplate.objects.filter(key=obj.key, active=True).update(active=False)
+    m.LetterTemplate.objects.filter(key=obj.key, company=obj.company, active=True).update(active=False)
     obj.active = True
     obj.save()
     return "New letters now use this version."
@@ -251,17 +252,20 @@ def activate_template(obj, user, data):
 class LetterTemplates(Resource):
     key, module, model = "letter-templates", "documents", m.LetterTemplate
     help = "Placeholders such as {{ employee_name }} are filled in when a letter is issued. Letters already issued keep the version they used."
-    list_fields, filters, search = ("name", "stage", "version", "active", "requires_signature"), ("stage", "active", "key"), ("name", "key", "body")
+    list_fields, filters, search = ("name", "stage", "company", "version", "active", "requires_signature"), ("stage", "active", "key", "company"), ("name", "key", "body")
+    company_path, shared_when_blank = "company", True
     readonly = ("version",)
     grants = {"hr_head": "all:vcudi", "hr_exec": "scope:v", "recruiter": "all:v"}
     actions = [Action("new-version", "Write a new version", new_template_version), Action("activate", "Use this version", activate_template, when=lambda t: not t.active, primary=True)]
 
     def clean(self, obj, user, created):
-        from .letters import clean_html
+        from .letters import clean_html, clean_look
 
+        obj.body, obj.look = clean_html(obj.body), clean_look(obj.look)
         if not created and m.Letter.objects.filter(template=obj).exists():
-            raise Problem("Letters have been issued from this version. Write a new version instead.", code=409)
-        obj.body = clean_html(obj.body)
+            old = m.LetterTemplate.objects.get(pk=obj.pk)  # a new font or colour is fine: each issued letter keeps the look it had
+            if (old.subject, clean_html(old.body), old.company_id, old.key) != (obj.subject, obj.body, obj.company_id, obj.key):
+                raise Problem("Letters have been issued from this version. Write a new version instead.", code=409)
 
 
 def issue_letter(obj, user, data):
@@ -272,11 +276,27 @@ def issue_letter(obj, user, data):
     return {"detail": f"{n.number} was {'saved as a draft' if data['draft'] else 'issued'}.", "open": f"/letter/{n.pk}"}
 
 
+def addressee(obj, user):
+    return bool(obj.employee_id and obj.employee_id == user.employee_id or obj.candidate_id and obj.candidate_id == user.candidate_id)
+
+
 def sign_letter(obj, user, data):
     from .letters import sign
 
+    if not addressee(obj, user):
+        raise Problem("Only the person this letter is for can sign it online. If it was signed on paper, upload the scan.", code=403)
     sign(obj, user, data["name"])
     return "Signed."
+
+
+def upload_signed(obj, user, data):
+    from .access import Access
+    from .letters import signed_on_paper
+
+    if not addressee(obj, user) and not Access.of(user).can("letters", "process"):
+        raise Problem("Only the person this letter is for, or HR, can do this.", code=403)
+    signed_on_paper(obj, data["file"], user)
+    return "Thank you. The signed letter is on record."
 
 
 def issue_draft(obj, user, data):
@@ -309,8 +329,13 @@ class Letters(Resource):
     creatable = editable = deletable = False
     grants = {"employee": "own:v", "candidate": "own:v", "hr_exec": "scope:vp", "hr_head": "all:vp", "payroll": "scope:v", "recruiter": "all:v"}
     actions = [Action("issue", "Issue a letter", issue_letter, "process", [F("employee", "link", required=True, target="employees"), F("template", "link", required=True, target="letter-templates"), F("details", "longtext", "Details", help="Used where the letter has a {{ details }} placeholder."), F("draft", "bool", "Save as a draft first")], collection=True, primary=True),
-               Action("issue-draft", "Issue", issue_draft, "process", when=lambda n: n.status == "draft", primary=True), Action("sign", "Sign", sign_letter, "process", [F("name", label="Your full name", required=True)], when=lambda n: n.status == "issued"),
+               Action("issue-draft", "Issue", issue_draft, "process", when=lambda n: n.status == "draft", primary=True), Action("sign", "Sign online", sign_letter, "view", [F("name", label="Type your full name to sign", required=True)], when=lambda n: n.status == "issued", primary=True, help="Your name, the time and a check code of the text are recorded."),
+               Action("upload-signed", "Upload the signed scan", upload_signed, "view", [F("file", "file", "Photo or scan of the signed letter", True)], when=lambda n: n.status == "issued", help="Print the PDF, sign it, and take a photo or scan of every page."),
                Action("revoke", "Revoke", revoke, "process", when=lambda n: n.status in ("issued", "signed"), danger=True), Action("acknowledge", "I have received this", received, "view", when=lambda n: n.status in ("issued", "signed") and not n.acknowledged_at)]
+
+    def available_actions(self, obj, access):
+        mine, hr = addressee(obj, access.user), access.can("letters", "process")
+        return [a for a in super().available_actions(obj, access) if a.name not in ("sign", "upload-signed") or obj.template.requires_signature and (mine or hr and a.name == "upload-signed")]
 
     def restrict(self, qs, access, action):
         own = Q(employee__in=access.own_ids) if access.own_ids else Q(candidate=access.candidate_id) if access.candidate_id else Q(pk__in=[])
@@ -378,21 +403,29 @@ class ReportSchedules(Resource):
             raise Problem(f"{obj.recipient} does not have permission to see this report.", "recipient")
 
 
-QUESTION_TYPES = {"text", "longtext", "number", "date", "choice", "bool"}
+QUESTION_TYPES = {"text", "longtext", "number", "date", "choice", "bool", "file", "note"}
 
 
 @register
 class CustomForms(Resource):
     key, module, model = "forms", "selfservice", m.CustomForm
     label = "HR form"
-    list_fields, filters, search = ("name", "description", "needs_approval", "active"), ("active",), ("name",)
+    list_fields, filters, search = ("name", "at_joining", "waiting", "signature", "version", "active"), ("active", "at_joining"), ("name",)
+    readonly = ("version",)
+    help = "Write a form with your own questions, and change it at any time. Answers already given keep the questions they answered."
     grants = {"employee": "own:v", "hr_exec": "scope:v", "hr_head": "all:vcud"}
     children = (("form-submissions", "form"),)
+    computed = {"waiting": ("Joiners who still owe it", "int", lambda f: len(waiting(f)))}
 
     def clean(self, obj, user, created):
         keys = [q.get("key") for q in obj.fields if isinstance(q, dict)]
         if not keys or len(set(keys)) != len(obj.fields) or any(q.get("type") not in QUESTION_TYPES or not q.get("label") for q in obj.fields):
             raise Problem(f"Each question needs its own key, a label and a type: {', '.join(sorted(QUESTION_TYPES))}.", "fields")
+        if any(q.get("fill") and q["fill"] not in FILLS for q in obj.fields) or any(q["type"] == "choice" and len(q.get("options") or []) < 2 for q in obj.fields):
+            raise Problem("Give each choice at least two answers.", "fields")
+        check_conditions(obj.applies_to, None)
+        if not created and m.CustomForm.objects.get(pk=obj.pk).fields != obj.fields:
+            obj.version += 1
 
 
 @register
@@ -400,22 +433,44 @@ class FormSubmissions(Resource):
     key, module, model, workflow = "form-submissions", "selfservice", m.FormSubmission, "form"
     label = "Form answer"
     emp_path = "employee"
-    list_fields, filters = ("form", "employee", "status", "created_at"), ("form", "employee", "status")
+    list_fields, filters = ("form", "employee", "status", "signed_name", "created_at"), ("form", "employee", "status")
     grants = {"employee": "own:vc", "manager": "team:v", "hr_exec": "scope:vx", "hr_head": "all:vx"}
 
     def clean(self, obj, user, created):
+        from ai.ocr import hide_numbers
+
         out = {}
-        for q in obj.form.fields:
+        if created:
+            obj.questions, obj.version = obj.form.fields, obj.form.version
+            if user.employee_id and not obj.form.active:
+                raise Problem("This form is no longer used.", "form")
+        for q in obj.questions or obj.form.fields:
+            if q["type"] == "note":
+                continue
             v = (obj.answers or {}).get(q["key"])
+            if isinstance(v, str):
+                v = hide_numbers(v)[:5000]  # a full Aadhaar number is never kept
+            if v not in (None, "") and q["type"] == "file":
+                d = m.Document.objects.filter(pk=v if str(v).isdigit() else 0).first()
+                if not d or d.created_by_id != user.pk and v != (m.FormSubmission.objects.filter(pk=obj.pk).values_list("answers", flat=True).first() or {}).get(q["key"]):
+                    raise Problem(f"Upload the file for {q['label']} again.", q["key"])
             if v in (None, "") and q.get("required"):
                 raise Problem(f"{q['label']} is required.", q["key"])
             if v not in (None, "") and q["type"] == "choice" and v not in q.get("options", []):
                 raise Problem(f"Choose one of the options for {q['label']}.", q["key"])
             out[q["key"]] = v
         obj.answers = out
+        if obj.form.signature:
+            if len(obj.signed_name.strip()) < 3:
+                raise Problem("Type your full name to sign.", "signed_name")
+            obj.signed_at = obj.signed_at or timezone.now()
+
+    def saved(self, obj, user, created):
+        ids = [obj.answers.get(q["key"]) for q in obj.questions if q["type"] == "file" and obj.answers.get(q["key"])]
+        m.Document.objects.filter(pk__in=ids, owner_resource="").update(owner_resource="form-submissions", owner_id=obj.pk, employee=obj.employee)
 
 
-wf.workflow("form", "HR form", "form-submissions", lambda o: {q["label"]: o.answers.get(q["key"], "") for q in o.form.fields})
+wf.workflow("form", "HR form", "form-submissions", lambda o: {q["label"]: o.answers.get(q["key"], "") for q in o.questions or o.form.fields if q["type"] not in ("note", "file")})
 
 
 # ---------------------------------------------------------------- settings, integrations, guides, monitoring

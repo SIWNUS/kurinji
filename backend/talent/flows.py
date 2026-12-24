@@ -2,6 +2,7 @@
 import datetime
 from decimal import Decimal
 
+from django.conf import settings
 from django.utils import timezone
 
 from core import workflow as wf
@@ -12,6 +13,7 @@ from core.letters import issue
 from core.models import Checklist, ChecklistItem, ChecklistTemplateItem, User
 from core.notify import notify
 
+from . import joining, rounds
 from .models import STAGES, Application, Candidate, Interview, Job, Offer, RecruitmentCost, Requisition, StageChange
 
 LABEL = dict(STAGES)
@@ -78,11 +80,6 @@ def over_budget(app, ctc):
     return max(Decimal(0), Decimal(ctc) - budget) if budget else Decimal(0)
 
 
-def check_interviewed(app):
-    if not app.interviews.filter(status="completed").exists():
-        raise Problem("Hold an interview first and mark it as completed. Then the candidate can be selected.", "stage", code=409)
-
-
 def open_position(req, user=None):
     """An approved requisition becomes a job, ready for the recruiter to publish."""
     job = req.jobs.first()
@@ -129,14 +126,18 @@ def salary_table(rows):
     return f"<table><tr><th>Component</th><th>Monthly ₹</th><th>Yearly ₹</th></tr>{body}</table>"
 
 
-def breakup_rows(structure, ctc):
+def breakup_rows(structure, ctc, company=None):
     from decimal import Decimal
 
     from payroll.models import SalaryComponent
-    from payroll.structure import breakup
+    from payroll.structure import breakup, employer_share
 
     names = dict(SalaryComponent.objects.values_list("code", "name"))
-    return [{"code": k, "name": names[k], "monthly": v, "yearly": str(Decimal(v) * 12)} for k, v in breakup(structure, ctc).items()]
+    company = company or structure.company
+    got = breakup(structure, ctc, company)
+    if structure.employer_in_ctc:
+        got = got | {k: str(v) for k, v in employer_share(got, company).items()}
+    return [{"code": k, "name": names[k], "monthly": v, "yearly": str(Decimal(v) * 12)} for k, v in got.items()]
 
 
 def send_offer(offer, user):
@@ -173,6 +174,7 @@ def respond(offer, accept, name, note="", ip=""):
             app.rejection_reason, app.rejection_note = "candidate_declined", note
             app.save()
             move(app, "withdrawn", None, "Offer declined")
+            rounds.block(app, "declined_offer", f"Offer for {app.job} declined. {note}".strip())
     if offer.created_by:
         notify([offer.created_by], f"Offer {offer.response}: {offer.application.candidate}", note, f"/r/offers/{offer.pk}", "recruitment")
 
@@ -309,6 +311,7 @@ def convert(offer, user, code=None):
         e.probation_end = services.probation_end(e)
         e.save()
         services.open_job(e)
+        joining.apply(e, c)
         set_salary(e, offer.structure, offer.annual_ctc, offer.joining_on, user=user)
         for d in c.documents.exclude(status="rejected"):
             row = EmployeeDocument.objects.create(employee=e, type=d.type, status=d.status, file=d.file, created_by=user)
@@ -326,7 +329,15 @@ def convert(offer, user, code=None):
         if job.applications.filter(stage="hired").count() >= job.openings:
             job.status = "filled"
             job.save()
-        issue("appointment", employee=e, user=user, extra={"annual_ctc": f"₹{offer.annual_ctc:,.0f}", "salary_table": salary_table(offer.breakup)})
+        pay = {"annual_ctc": f"₹{offer.annual_ctc:,.0f}", "salary_table": salary_table(offer.breakup), "confirmed_on": e.joined_on}
+        how = f"Your staff code is {e.code}. To sign in, open {settings.SITE_URL}/forgot, enter {u.username} and choose a password."
+        if e.probation_end:
+            issue("probation", employee=e, user=user, extra=pay, tell=(f"You are selected, {e.first_name}. Welcome to {e.company}", f"{how} Your letter of selection and probation is ready to sign. The probation ends on {e.probation_end:%d %B %Y}. After that you get the appointment letter."))
+        else:  # a job without probation starts with the appointment letter
+            e.confirmed_on = e.joined_on
+            e.save()
+            issue("appointment", employee=e, user=user, extra=pay, tell=(f"Welcome to {e.company}, {e.first_name}", f"{how} Your appointment letter is ready to sign."))
+        notify([x for x in {job.recruiter, offer.created_by} if x], f"{e.name} is now {e.code}", f"Staff record, salary, account and letter were made from the application. Joining on {e.joined_on:%d %b %Y}.", f"/r/employees/{e.pk}", "recruitment")
         if e.status == "active":
             emit("employee.joined", e)
     return e

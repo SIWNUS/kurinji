@@ -133,6 +133,19 @@ Lists tax declarations you have access to. Press a row to open it.
 
 Lists investment proofs you have access to. Press a row to open it.
 
+### Payment settings
+
+Everything that turns a yearly CTC into pay, for one company.
+
+1. Choose the company.
+2. Type a CTC to see pay, deductions and take-home.
+3. Press “Change” beside a rule to give this company its own value from a date.
+4. If the companies differ, give one its own copy of the salary structure.
+
+**Good to know**
+
+- A value of your own is not checked against the law. Ask your payroll adviser.
+
 ### Statutory rules
 
 Rates, limits and slabs used by payroll, each with a start date and a source.

@@ -19,11 +19,11 @@ import django  # noqa: E402
 django.setup()
 from core.resources import REGISTRY  # noqa: E402
 
-FILES = {"T": "test_talent", "P": "test_people_time", "Y": "test_pay", "G": "test_growth", "L": "test_platform", "C": "test_ten_cases", "J": "test_journeys", "O": "test_outside", "A": "test_ai", "U": "test_auth", "S": "test_permissions", "N": "test_settings_count", "F": "test_faces", "K": "test_cameras", "D": "test_demo", "H": "test_screening"}
+FILES = {"T": "test_talent", "P": "test_people_time", "Y": "test_pay", "G": "test_growth", "L": "test_platform", "C": "test_ten_cases", "J": "test_journeys", "O": "test_outside", "A": "test_ai", "U": "test_auth", "S": "test_permissions", "N": "test_settings_count", "F": "test_faces", "K": "test_cameras", "D": "test_demo", "H": "test_screening", "X": "test_rounds", "W": "test_joining", "Q": "test_payment_settings"}
 SCREEN_API = {"/pipeline": "pipeline", "/compare": "compare", "/approvals": "approvals", "/dashboards": "dashboards/<key>", "/monitoring": "monitoring", "/checks": "checks", "/reports": "reports", "/import": "imports", "/registers": "registers", "/leave": "leave/summary",
               "/team-calendar": "leave/calendar", "/my-pay": "my/pay", "/tax": "my/pay", "/job-board": "job-board", "/directory": "directory", "/org-chart": "org-chart", "/skill-matrix": "skill-matrix", "/people": "person/<id>", "/payroll": "payroll/<id>", "/kiosk": "kiosk", "/cameras": "cameras/<id>/live",
               "/permissions": "permissions", "/ai-settings": "ai", "/roster": "roster/grid", "/surveys": "surveys/<id>", "/learning": "learn/<id>", "/help": "help", "/account": "auth", "/": "guide", "/tasks": "r/checklist-items", "/helpdesk": "tickets/<id>", "/cases": "r/cases",
-              "/workflows": "r/workflows", "/automation": "r/automation-rules", "/integrations": "r/connectors", "/policies": "r/policies", "/salary-structures": "r/salary-structures", "/forms": "r/forms", "/careers": None}
+              "/workflows": "r/workflows", "/automation": "r/automation-rules", "/integrations": "r/connectors", "/policies": "r/policies", "/salary-structures": "r/salary-structures", "/forms": "r/forms", "/careers": None, "/payment-settings": "payment-settings"}
 
 
 def results(path):

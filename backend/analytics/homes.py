@@ -1,4 +1,5 @@
 """One home for each role. Each answers a different question, so each has its own data."""
+import datetime
 from decimal import Decimal
 
 from django.db.models import Avg, Count, F, Q, Sum, Value
@@ -31,6 +32,8 @@ def approvals(user, n=5):
 
 
 def employee(request, access):
+    from core import forms
+    from core.models import Letter
     from engagement.models import Announcement
     from engagement.resources import audience_q
     from payroll.models import Payslip
@@ -48,7 +51,8 @@ def employee(request, access):
     todo = Policy.objects.filter(audience_q(e), published=True, superseded=False, needs_acknowledgement=True).exclude(pk__in=read).distinct()
     news = Announcement.objects.filter(audience_q(e), published=True, publish_on__lte=t).filter(Q(expires_on__isnull=True) | Q(expires_on__gte=t)).distinct().order_by("-publish_on", "-id")[:4]
     birthdays = Employee.objects.filter(site=e.site, status__in=["active", "on_notice"], birth_date__month=t.month, birth_date__day=t.day).exclude(pk=e.pk)[:5]
-    return {"punch": today_card(e), "balances": [b for b in leave.balances(e) if not b["unlimited"]], "payslip": {"id": slip.pk, "end": slip.end, "net": slip.net} if slip else None, "tasks": tasks(u), "approvals": approvals(u), "holidays": holidays_for(e, 3),
+    sign = Letter.objects.filter(employee=e, status="issued", template__requires_signature=True, template__key__in=["probation", "appointment"]).order_by("-id")[:2]
+    return {"sign": [{"id": x.pk, "subject": x.subject} for x in sign], "forms": len(forms.owed(e)), "punch": today_card(e), "balances": [b for b in leave.balances(e) if not b["unlimited"]], "payslip": {"id": slip.pk, "end": slip.end, "net": slip.net} if slip else None, "tasks": tasks(u), "approvals": approvals(u), "holidays": holidays_for(e, 3),
             "leave": [{"id": q.pk, "type": q.leave_type.name, "start": q.start, "end": q.end, "status": q.get_status_display()} for q in LeaveRequest.objects.filter(employee=e, end__gte=t, status__in=["pending", "approved"]).select_related("leave_type").order_by("start")[:3]],
             "policies": [{"id": p.pk, "title": p.title} for p in todo[:3]], "news": [{"id": a.pk, "title": a.title, "kind": a.get_kind_display(), "on": a.publish_on} for a in news], "birthdays": [p.name for p in birthdays],
             "roster": [{"date": r.date, "shift": "Week-off" if r.week_off else str(r.shift or "")} for r in RosterEntry.objects.filter(employee=e, date__range=(t + DAY, t + DAY * 6), published=True).select_related("shift").order_by("date")]}
@@ -236,12 +240,16 @@ def sysadmin(request, access):
 
 
 def candidate(request, access):
+    from talent import joining
     from talent.careers import PUBLIC_STAGE
+    from talent.models import ExamSitting
 
     c = request.user.candidate
     if not c:
         raise Http404
     return {"name": c.name, "applications": [{"id": a.pk, "reference": a.reference, "job": a.job.title, "company": a.job.company.name, "stage": PUBLIC_STAGE.get(a.stage, "Being reviewed"), "applied_on": a.applied_on, "interviews": [{"id": i.pk, "reply": i.reply, "at": i.starts_at, "place": i.place, "mode": i.get_mode_display(), "minutes": i.minutes} for i in a.interviews.filter(status="scheduled", starts_at__gte=timezone.now())]} for a in c.applications.select_related("job__company")],
+            "joining": bool(joining.open_offer(c)), "joining_done": bool(c.joining), "papers": joining.papers(c) if joining.open_offer(c) else [],
+            "exams": [{"id": x.pk, "job": x.application.job.title, "status": x.status, "open_until": x.open_until} for x in ExamSitting.objects.filter(application__candidate=c, status__in=["invited", "started"], open_until__gt=timezone.now() - datetime.timedelta(days=1)).select_related("application__job")],
             "offers": [{"id": o.pk, "designation": str(o.designation), "company": o.application.job.company.name, "annual_ctc": o.annual_ctc, "breakup": o.breakup, "joining_on": o.joining_on, "expires_on": o.expires_on, "response": o.response, "label": o.get_response_display(), "letter": o.letter_id} for o in access.filter(REGISTRY["offers"]).exclude(response__in=["not_sent", "superseded"]).select_related("application__job__company", "designation")],
             "documents": [{"id": d.pk, "type": str(d.type), "status": d.get_status_display(), "remarks": d.remarks} for d in c.documents.select_related("type")], "tasks": tasks(request.user, 20)}
 

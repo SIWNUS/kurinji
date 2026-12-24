@@ -166,6 +166,20 @@ class DraftJob(APIView):
         return Response(features.draft_job(request.user, str(request.data.get("title") or ""), str(request.data.get("notes") or "")))
 
 
+class DraftExam(APIView):
+    @docs("ai_draft_exam", "Draft exam questions for a person to check", {"exam": s.IntegerField(), "count": s.IntegerField(required=False), "notes": s.CharField(required=False)}, tag="AI")
+    def post(self, request):
+        x = Access.of(request.user).filter(REGISTRY["exams"], "update").filter(pk=request.data.get("exam") or 0).first()
+        if not x:
+            raise Http404
+        try:
+            count = max(1, min(int(request.data.get("count") or 20), 40))
+        except (TypeError, ValueError):
+            raise Problem("Enter a number.", "count") from None
+        n = features.draft_exam(request.user, x, count, str(request.data.get("notes") or ""))
+        return Response({"detail": f"{n} questions drafted. Read each one and check the marked answer.", "added": n})
+
+
 class ParseResume(APIView):
     @docs("resume_parse", "Read a candidate's resume into fields to check", {"candidate": s.IntegerField()}, tag="AI")
     def post(self, request):

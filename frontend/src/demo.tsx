@@ -8,8 +8,10 @@ const AT = "demo-step";
 const keep = (n: number | null) => n === null ? sessionStorage.removeItem(AT) : sessionStorage.setItem(AT, String(n));
 
 /** Signs in as someone else and opens an address. The page is loaded again, so nothing of the last person stays. */
+let leaving = false; // while the person changes, a late request can show the start screen for a moment
 async function become(p: Row, url = "/") {
-  await api("auth/demo/", { who: p.who });
+  leaving = true;
+  await api("auth/demo/", { who: p.who }).catch((e) => { leaving = false; throw e; });
   sessionStorage.setItem("role", p.role);
   location.assign(url);
 }
@@ -17,7 +19,7 @@ async function become(p: Row, url = "/") {
 /** The first screen of a demo: choose a person, or follow the story. */
 export function DemoStart({ typed }: { typed: () => void }) {
   const q = useGet("auth/demo/"), { run, busy } = useRun(), [late, setLate] = useState(false);
-  useEffect(() => { keep(null); const t = setTimeout(() => setLate(true), 1500); return () => clearTimeout(t); }, []);
+  useEffect(() => { if (!leaving) keep(null); const t = setTimeout(() => setLate(true), 1500); return () => clearTimeout(t); }, []);
   const go = (p: Row, step?: Row) => void run(() => { if (step) keep(0); return become(p, step?.url); }, { ok: null, quiet: true });
   const d = q.data, first = d?.steps[0];
   return <div className="box demo-start"><div className="stack s"><h1>See Kurinji at work</h1><p className="soft">Veldra Group, an invented company with three businesses and a year of records. Try anything: nobody here is real.</p></div>

@@ -262,6 +262,10 @@ def run(app, user=None, again=True, online=None):
     grade(s, app)
     s.checked_at = now
     s.save()
+    if again and online:
+        from . import rounds
+
+        rounds.after_screening(app, s)
     return s
 
 

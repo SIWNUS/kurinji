@@ -16,6 +16,7 @@ from .automation import RECIPIENTS, TRIGGERS
 from .conditions import OPS
 from .db import in_practice
 from .errors import Problem
+from .forms import FILLS
 from .models import APPROVERS, SCOPES, Guide, ImportJob, Notification, PushSubscription, Role, RolePermission, SetupTask, WorkflowTask
 from .resources import MODULES, REGISTRY, low
 from .views_auth import docs
@@ -496,6 +497,97 @@ class ImportErrors(APIView):
 
 
 # ---------------------------------------------------------------- letters, help, setup, personal data
+
+
+class LetterImport(APIView):
+    """An existing letter becomes a template. HR checks the copy and the marked words before anything is saved."""
+
+    def allow(self, request):
+        if not Access.of(request.user).can("letter-templates", "create"):
+            raise Problem("You do not have permission to add letter templates.", code=403)
+
+    def file(self, request):
+        from .models import Document
+
+        d = Document.objects.filter(pk=request.data.get("file") if str(request.data.get("file")).isdigit() else 0, created_by=request.user, owner_resource="").first()
+        if not d:
+            raise Problem("Upload the letter first.", "file")
+        return d
+
+    @docs("letter_places", "Details of a person that a letter can contain", tag="Documents")
+    def get(self, request):
+        from . import letter_import as li
+        from .models import LetterTemplate
+
+        self.allow(request)
+        return Response({"kinds": list({t.key: [t.key, t.name] for t in LetterTemplate.objects.filter(active=True).order_by("-company_id", "name")}.values()), "places": li.PLACES})
+
+    @docs("letter_import", "Read an existing letter from a scan, photo, PDF or Word file", {"file": s.IntegerField()}, tag="Documents")
+    def post(self, request):
+        from . import letter_import as li
+
+        self.allow(request)
+        html, note = li.read(self.file(request), request.user)
+        return Response({"html": html, "found": li.find(html), "note": note, "places": li.PLACES})
+
+    @docs("letter_import_save", "Save the copy as a template", {"file": s.IntegerField(), "html": s.CharField(), "swaps": s.ListField(), "key": s.CharField(required=False), "name": s.CharField(required=False), "subject": s.CharField(required=False), "company": s.IntegerField(required=False), "look": s.DictField(required=False), "signature": s.BooleanField(required=False)}, tag="Documents")
+    def put(self, request):
+        from org.models import Company
+
+        from . import letter_import as li
+
+        self.allow(request)
+        d = request.data
+        company = Company.objects.filter(pk=d["company"]).first() if str(d.get("company") or "").isdigit() else None
+        t = li.save(request.user, self.file(request) if d.get("file") else None, key=str(d.get("key") or ""), name=str(d.get("name") or ""), subject=str(d.get("subject") or ""), html=str(d.get("html") or "")[:200_000], swaps=d.get("swaps") if isinstance(d.get("swaps"), list) else [], company=company, look=d.get("look"), signature=d.get("signature") is not False)
+        return Response({"detail": "The template is ready and in use." + (" The uploaded letter was deleted." if d.get("file") else ""), "id": t.pk})
+
+
+class TemplateEdit(APIView):
+    def one(self, request, pk, perm="view"):
+        t = Access.of(request.user).filter(REGISTRY["letter-templates"], perm).filter(pk=pk).first()
+        if not t:
+            raise Http404
+        return t
+
+    @docs("letter_template_preview", "A template as a PDF, with an example person or with its placeholders", tag="Documents", responses=bytes)
+    def get(self, request, pk):
+        from .letters import sample_pdf
+
+        t = self.one(request, pk)
+        r = exports.download(sample_pdf(t, blank="blank" in request.GET), "application/pdf", f"{t.key}.pdf")
+        if "download" not in request.GET:
+            r["Content-Disposition"] = f'inline; filename="{t.key}.pdf"'
+            r["X-Frame-Options"] = "SAMEORIGIN"
+            r["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'self'"
+        return r
+
+    @docs("letter_template_edit", "Change the words of a template. If letters were already issued from it, a new version is made and used", {"subject": s.CharField(), "body": s.CharField()}, tag="Documents")
+    def post(self, request, pk):
+        from .letters import reword
+
+        t = reword(self.one(request, pk, "update"), str(request.data.get("subject") or ""), str(request.data.get("body") or ""), request.user)
+        return Response({"detail": f"Saved as version {t.version}." if t.pk != int(pk) else "Saved.", "id": t.pk})
+
+
+class FormsOwed(APIView):
+    @docs("forms_owed", "Joining forms the signed-in person still has to send, and answers that are already known", tag="Me")
+    def get(self, request):
+        from . import forms
+
+        e = request.user.employee
+        return Response({"owed": [{"id": f.pk, "name": f.name, "description": f.description, "basis": f.basis} for f in forms.owed(e)], "known": {k: v for k, v in forms.known(e).items() if k in FILLS} if e else {}})
+
+
+class FormPdf(APIView):
+    @docs("form_pdf", "A form that was sent, as a PDF", tag="Documents", responses=bytes)
+    def get(self, request, pk):
+        from . import forms
+
+        x = Access.of(request.user).filter(REGISTRY["form-submissions"]).filter(pk=pk).select_related("form", "employee__company").first()
+        if not x:
+            raise Http404
+        return exports.download(forms.pdf(x), "application/pdf", f"form-{x.pk}.pdf")
 
 
 class LetterPdf(APIView):

@@ -30,7 +30,7 @@ export async function approve(browser: Browser, watcher: Page, resource: string,
     await expect(page.locator(".load")).toHaveCount(0);
     const card = page.locator("article").filter({ has: page.locator(`a[href="/r/${resource}/${id}"]`) }).filter({ hasText: title });
     for (let i = 0; i < 3 && await card.count(); i++) {
-      await card.getByRole("button", { name: "Approve", exact: true }).click();
+      if (!await card.getByRole("button", { name: "Approve", exact: true }).click({ timeout: 4000 }).then(() => true, () => false)) break; // the card has just gone
       const dialog = page.getByRole("dialog");
       await page.waitForTimeout(300);
       if (await dialog.count()) await dialog.getByRole("button", { name: "Approve" }).click();

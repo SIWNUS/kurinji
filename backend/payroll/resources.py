@@ -13,7 +13,7 @@ from core.resources import Action, F, Resource, register, simple
 
 from . import engine, process
 from . import models as m
-from .structure import breakup, set_salary
+from .structure import breakup, default_structure, set_salary
 
 PAY = {"payroll": "scope:vcuxip", "hr_head": "all:vcuxip"}
 PAYM = {"payroll": "scope:vcudxi", "hr_head": "all:vcudxi"}
@@ -31,13 +31,25 @@ def _cycle(o):
 simple("salary-components", m.SalaryComponent, "compensation", READ, search=("code", "name"), natural_key=("code",), lookup=True, filters=("kind", "variable"), list_fields=("code", "name", "kind", "prorate", "taxable", "pf_wage", "esi_wage", "code_exclusion"), help="Choose for each component whether it counts towards PF, ESI, gratuity and bonus wages, and whether unpaid days reduce it.")
 
 
+def has_lines(o, created):
+    if o.is_default and (created or not o.lines.exists()):
+        raise Problem("Save it and add its components first. Then make it the default.", "is_default")
+
+
+def only_default(o):
+    """One default for each company, grade and category."""
+    if o.is_default:
+        m.SalaryStructure.objects.filter(company=o.company, grade=o.grade, category=o.category, is_default=True).exclude(pk=o.pk).update(is_default=False)
+
+
 def preview(obj, user, data):
     from talent.flows import breakup_rows
 
     return {"detail": f"Monthly total ₹{sum(Decimal(r['monthly']) for r in breakup_rows(obj, data['annual_ctc'])):,.2f}", "rows": breakup_rows(obj, data["annual_ctc"])}
 
 
-simple("salary-structures", m.SalaryStructure, "compensation", {**READ, "payroll": "scope:vcudxip", "hr_head": "all:vcudxip"}, search=("name",), natural_key=("name",), company_path="company", shared_when_blank=True, children=(("structure-lines", "structure"),), actions=[Action("preview", "Try a CTC", preview, "view", [F("annual_ctc", "money", "Yearly CTC", True)], primary=True)])
+simple("salary-structures", m.SalaryStructure, "compensation", {**READ, "payroll": "scope:vcudxip", "hr_head": "all:vcudxip"}, search=("name",), natural_key=("name",), company_path="company", shared_when_blank=True, children=(("structure-lines", "structure"),), 
+       actions=[Action("preview", "Try a CTC", preview, "view", [F("annual_ctc", "money", "Yearly CTC", True)], primary=True)], clean=lambda self, o, u, c: has_lines(o, c), saved=lambda self, o, u, c: only_default(o))
 
 
 @register
@@ -72,6 +84,8 @@ class Salaries(Resource):
             raise Problem("You cannot set your own salary.", code=403)
         if not obj.annual_ctc and not obj.daily_rate:
             raise Problem("Enter the yearly CTC, or a daily rate for a daily-wage worker.", "annual_ctc")
+        if not obj.structure_id:
+            obj.structure = default_structure(obj.employee.company, obj.employee.grade, obj.employee.category)
         obj.amounts = {}
 
     def saved(self, obj, user, created):
@@ -87,7 +101,7 @@ def unverified(r):
     return "Verified" if r.verified_by else "Needs checking"
 
 
-simple("statutory-rules", m.StatutoryRule, "statutory", {"payroll": "all:vcux", "hr_head": "all:vcux", "hr_exec": "all:v"}, search=("key", "jurisdiction", "source"), filters=("key", "jurisdiction"), label="Statutory rule", computed={"check": ("Check", "text", unverified)}, list_fields=("key", "jurisdiction", "start", "end", "value", "check", "verified_by"), deletable=False,
+simple("statutory-rules", m.StatutoryRule, "statutory", company_path="company", shared_when_blank=True, grants={"payroll": "all:vcux", "hr_head": "all:vcux", "hr_exec": "all:v"}, search=("key", "jurisdiction", "source"), filters=("key", "jurisdiction", "company"), label="Statutory rule", computed={"check": ("Check", "text", unverified)}, list_fields=("key", "company", "jurisdiction", "start", "end", "value", "check", "verified_by"), deletable=False,
        help="Rates, limits and slabs with their dates and sources. Add a new row when a rate changes. Do not edit the old one.", clean=lambda self, o, u, c: _rule(o, c))
 
 
@@ -99,7 +113,7 @@ def _rule(o, created):
         if old.value != o.value and m.PayrollRun.objects.filter(status__in=["locked", "paid"], end__gte=o.start).filter(Q() if not o.end else Q(start__lte=o.end)).exists():
             raise Problem("Locked payroll has used this rule. Close it with an end date and add a new row instead.", "value", 409)
     if created:
-        for r in m.StatutoryRule.objects.filter(key=o.key, jurisdiction=o.jurisdiction, end__isnull=True, start__lt=o.start):
+        for r in m.StatutoryRule.objects.filter(key=o.key, jurisdiction=o.jurisdiction, company=o.company, end__isnull=True, start__lt=o.start):
             r.end = o.start - process.DAY
             r.save()
 

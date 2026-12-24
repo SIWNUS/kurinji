@@ -27,6 +27,7 @@ class Company(Master):
     tan = models.CharField(max_length=10, blank=True)
     pf_code = models.CharField(max_length=30, blank=True)
     esi_code = models.CharField(max_length=30, blank=True)
+    lin = models.CharField(max_length=30, blank=True, verbose_name="Labour identification number", help_text="Printed on appointment letters.")
     employee_code_prefix = models.CharField(max_length=10, default="EMP")
     next_employee_number = models.PositiveIntegerField(default=1)
     signatory_name = models.CharField(max_length=120, blank=True)
@@ -80,6 +81,7 @@ class Grade(Master):
 
 class Designation(Master):
     grade = models.ForeignKey(Grade, models.SET_NULL, null=True, blank=True)
+    skill = models.CharField(max_length=20, choices=choices("unskilled", "semi_skilled", "skilled", "highly_skilled"), blank=True, verbose_name="Skill category", help_text="Printed on appointment letters.")
 
 
 class Position(Master):

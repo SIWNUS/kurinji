@@ -35,7 +35,7 @@ def rehire(obj, user, data):
         copy.pk, copy._state.adding = None, True
         copy.code = services.next_code(data["company"] or old.company)
         copy.previous, copy.joined_on, copy.group_joined_on, copy.left_on, copy.status = old, data["joined_on"], None, None, "active" if data["joined_on"] <= timezone.localdate() else "pre_joining"
-        copy.confirmed_on, copy.created_by, copy.buddy, copy.pay_hold = None, user, None, False
+        copy.confirmed_on, copy.appointed_on, copy.created_by, copy.buddy, copy.pay_hold = None, None, user, None, False
         for f in ("company", "site", "department", "designation", "manager"):
             if data[f]:
                 setattr(copy, f, data[f])
@@ -76,7 +76,7 @@ class Employees(Resource):
     lookup = True
     deletable = False
     date_field = "joined_on"
-    readonly = ("status", "left_on", "confirmed_on", "previous", "rehire_eligible", "rehire_note", "search")
+    readonly = ("status", "left_on", "confirmed_on", "appointed_on", "previous", "rehire_eligible", "rehire_note", "search")
     exclude = ("search",)
     sensitive = {"pan": "identity", "uan": "identity", "pf_number": "identity", "esi_number": "identity", "aadhaar_last4": "identity", "pf_member": "identity", "pf_on_full_wages": "identity", "eps_member": "identity",
                  "tax_regime": "salary", "pay_hold": "salary", "phone": "private", "personal_email": "private", "current_address": "private", "permanent_address": "private", "birth_date": "private",
@@ -303,9 +303,7 @@ def decide_probation(obj, user):
 
     e = m.Employee.objects.get(pk=obj.employee_id)
     if obj.decision == "confirm":
-        e.confirmed_on = max(e.probation_end or timezone.localdate(), e.joined_on)
-        e.save()
-        issue("confirmation", employee=e, user=user, extra={"confirmed_on": e.confirmed_on})
+        services.confirm(e, user)
     elif obj.decision == "extend":
         e.probation_end = obj.extend_to
         e.save()

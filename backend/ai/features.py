@@ -132,6 +132,32 @@ def draft_job(user, title, notes=""):
     return service.ask_json(user, "job_text", f"{WRITER}\nDraft a job description. Ask only for what the job needs. Never mention age, gender, marital status, religion, caste or appearance.", f"Job title: {title[:150]}\nNotes from HR: {notes[:3000]}", JD)
 
 
+QUESTIONS = {"type": "object", "properties": {"questions": {"type": "array", "items": {"type": "object", "properties": {"topic": S, "question": S, "options": LIST, "right": {"type": "integer"}}, "required": ["topic", "question", "options", "right"], "additionalProperties": False}}}, "required": ["questions"], "additionalProperties": False}
+
+
+def draft_exam(user, exam, count, notes=""):
+    """Adds draft questions. Nobody is examined with them before a person approves the exam."""
+    from talent.models import ExamQuestion, JobDescription
+
+    if exam.status != "draft":
+        raise Problem("This exam is approved. Press “Change the questions” first.", code=409)
+    d = JobDescription.objects.filter(designation=exam.designation).first() if exam.designation_id else None
+    have = list(exam.questions.values_list("text", flat=True))
+    text = flatten([("Role", exam.designation or exam.title), ("Responsibilities", d.responsibilities if d else ""), ("Requirements", d.requirements if d else ""), ("Skills", ", ".join(map(str, d.skills)) if d else ""), ("Notes", notes[:3000]), ("Already asked, do not repeat", "\n".join(have)[:8000])])
+    data = service.ask_json(user, "exam", f"{WRITER}\nWrite {count} multiple-choice questions that test the theory this role needs in daily work. Four answers each, exactly one right, all plausible and of similar length. `right` is the number of the right answer, counted from 1. Vary its position. Ask nothing about the candidate as a person. Do not use trick questions.", text, QUESTIONS)
+    n = 0
+    for q in data["questions"][:count]:
+        options = [str(x).strip()[:300] for x in q.get("options", []) if str(x).strip()]
+        words = str(q.get("question", "")).strip()
+        if not words or words in have or not 2 <= len(options) <= 6 or len(set(options)) != len(options) or not isinstance(q.get("right"), int) or not 1 <= q["right"] <= len(options):
+            continue  # an unusable question is dropped, not repaired
+        ExamQuestion.objects.create(exam=exam, topic=str(q.get("topic", ""))[:80], text=words, options=options, answer=q["right"], by_ai=True, created_by=user)
+        n += 1
+    if not n:
+        raise service.AiProblem("The answer held no usable questions. Try again.", code=502)
+    return n
+
+
 RESUME = {"type": "object", "properties": {"name": S, "email": S, "phone": S, "location": S, "experience_years": {"type": ["number", "null"]}, "current_employer": S, "skills": LIST, "qualifications": S}, "required": ["experience_years", "current_employer", "skills", "qualifications"], "additionalProperties": False}
 
 

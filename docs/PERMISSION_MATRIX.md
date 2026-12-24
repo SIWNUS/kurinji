@@ -195,7 +195,7 @@ These are the starting permissions. An administrator changes them under Permissi
 | Cost centres | v own | v team | v all | vcu assigned | v assigned | vcudxip all | – | v site | vcudxi all | – |
 | Profit centres | v own | v team | v all | vcu assigned | v assigned | vcudxip all | – | v site | vcudxi all | – |
 | Projects | v own | v team | v all | vcu assigned | v assigned | vcudxip all | – | v site | vcudxi all | – |
-| Document types | v own | v team | v all | vcu assigned | v assigned | vcudxip all | – | v site | vcudxi all | – |
+| Document types | v own | v team | v all | vcu assigned | v assigned | vcudxip all | – | v site | vcudxi all | v all |
 
 ## movements
 
@@ -292,6 +292,10 @@ These are the starting permissions. An administrator changes them under Permissi
 | Interviews | v own | – | vcuxp all | vcup assigned | – | vcup all | – | – | – | – |
 | Scorecards | vcu own | – | v all | v assigned | – | v all | – | – | – | – |
 | Technical assessments | – | – | vcux all | vc assigned | – | vcud all | – | – | – | – |
+| Exams | – | – | vcudxi all | v all | – | vcudxi all | – | – | – | – |
+| Exam questions | – | – | vcudxi all | v all | – | vcudxi all | – | – | – | – |
+| Online exams | – | – | vxp all | vp assigned | – | vxp all | – | – | – | – |
+| Paused candidates | – | – | vx all | v all | – | vxp all | – | – | – | – |
 
 ## relations
 

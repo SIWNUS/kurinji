@@ -17,3 +17,4 @@ frontend/test-results/
 frontend/playwright-report/
 *.log
 celerybeat-schedule*
+*.tsbuildinfo

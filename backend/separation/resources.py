@@ -48,14 +48,14 @@ def confirm_day(obj, user, data):
         raise Problem("The settlement is already verified. Send it back first.", code=409)
     obj.last_day, obj.waive_shortfall = data["last_day"], data["waive"]
     obj.save()
-    Settlement.objects.filter(exit=obj).update(due=settlement_due(obj.last_day))
+    Settlement.objects.filter(exit=obj).update(due=settlement_due(obj.last_day, obj.employee.company))
     return f"The last working day is {obj.last_day:%d %b %Y}."
 
 
-def settlement_due(last):
+def settlement_due(last, company=None):
     from payroll.rules import Rules
 
-    r = Rules().find("settlement.due", last) or {"working_days": 2}
+    r = Rules(company).find("settlement.due", last) or {"working_days": 2}
     d, n = last, 0
     while n < int(r["working_days"]):
         d += DAY

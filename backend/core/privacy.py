@@ -94,7 +94,7 @@ def due(rule, today):
     if t == "documents_of_leavers":
         return Document.objects.filter(employee__status="separated", employee__left_on__lt=cut).filter(Q(retain_until__isnull=True) | Q(retain_until__lt=today))
     if t == "rejected_candidates":
-        return Candidate.objects.filter(employee__isnull=True, talent_pool=False, created_at__date__lt=cut).exclude(applications__stage__in=["applied", "screening", "shortlisted", "interview", "selected", "offered", "hired"]).filter(applications__offers__isnull=True)
+        return Candidate.objects.filter(employee__isnull=True, talent_pool=False, created_at__date__lt=cut).exclude(applications__stage__in=["applied", "screening", "shortlisted", "assessment", "interview", "onsite", "hr_interview", "selected", "offered", "hired"]).exclude(blocks__until__gte=today).filter(applications__offers__isnull=True)
     if t == "attendance_photos":
         return Document.objects.filter(owner_resource__in=["punches", "kiosk-reviews"], created_at__date__lt=cut)
     if t == "face_templates_of_leavers":

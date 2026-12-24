@@ -33,6 +33,14 @@ def test_sign_in_and_out(web, person):
     c.read("me/", want=401 if c.get("/api/me/").status_code == 401 else 403)
 
 
+def test_a_late_answer_does_not_end_a_new_sign_in(db):
+    from django.test import Client
+
+    c = Client()
+    c.cookies["sessionid"] = "an-ended-session-key-0000000000"
+    assert "sessionid" not in c.get("/api/auth/state/").cookies and "sessionid" not in c.get("/api/me/").cookies
+
+
 def test_wrong_passwords_are_limited_and_logged_without_the_password(web, person):
     c = web()
     for _ in range(8):

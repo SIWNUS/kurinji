@@ -1,15 +1,26 @@
 """Looks up statutory values by date and place. There are no rates in code: a missing rule is an error."""
 import datetime
 
+from django.db.models import Q
+
 from core.errors import Problem
 
 from .models import StatutoryRule
 
+# What each rule is, for the payment settings screen.
+NAMES = {"pf.ceiling": ("Provident fund: highest wage counted", "Provident fund"), "pf.rates": ("Provident fund: percentages", "Provident fund"), "esi": ("ESI: wage limit and percentages", "ESI"), "wages.exclusion_limit": ("Allowances that may stay outside wages", "Wages"), "deductions.limit": ("Highest deduction from a month's pay, %", "Wages"),
+         "overtime.hourly": ("Overtime: days and hours that make the hourly rate", "Wages"), "gratuity": ("Gratuity", "Leaving"), "bonus": ("Statutory bonus", "Wages"), "settlement.due": ("Final settlement: working days to pay it", "Leaving"), "due.days": ("Days on which payments to the authorities are due", "Dates and forms"),
+         "forms": ("Names of the tax forms", "Dates and forms"), "tax.new": ("Income tax: new regime", "Income tax"), "tax.old": ("Income tax: old regime", "Income tax"), "pt": ("Professional tax", "State rules"), "lwf": ("Labour welfare fund", "State rules")}
+
 
 class Rules:
-    def __init__(self):
+    """The rows of the law, and for one company its own rows before them."""
+
+    def __init__(self, company=None):
         self.rows = {}
-        for r in StatutoryRule.objects.order_by("-start", "-id"):
+        pk = getattr(company, "pk", company)
+        rows = StatutoryRule.objects.filter(Q(company__isnull=True) | Q(company=pk)) if pk else StatutoryRule.objects.filter(company__isnull=True)
+        for r in sorted(rows.order_by("-start", "-id"), key=lambda r: r.company_id is None):
             self.rows.setdefault(r.key, []).append(r)
 
     def find(self, key, date, places=("",)):
@@ -27,7 +38,8 @@ class Rules:
 
     def change_dates(self, key, start, end):
         """Dates inside a period on which a rule changes, so that the period can be split."""
-        return sorted({r.start for r in self.rows.get(key, []) if not r.jurisdiction and start < r.start <= end})
+        dates = {d for r in self.rows.get(key, []) if not r.jurisdiction for d in (r.start, r.end + datetime.timedelta(days=1) if r.end and r.company_id else None) if d and start < d <= end}
+        return sorted(dates)
 
     def spans(self, key, start, end):
         cuts = [start, *self.change_dates(key, start, end), end + datetime.timedelta(days=1)]

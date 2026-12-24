@@ -4,13 +4,12 @@ import { api, download, type Row, useGet, useRun } from "./api";
 import { useApp } from "./app";
 import { Chart } from "./charts";
 import { month, num, plural, sentence, when } from "./format";
-import { Conditions, type Field, Form, Picker } from "./form";
+import { Conditions, field, Form, Picker } from "./form";
 import { CardValue } from "./homes";
 import { type Action, ActionButton, type Meta, RecordForm, RecordList, RecordPage, useMeta } from "./records";
 import { Button, Card, Confirm, Dialog, Empty, Facts, Head, LinkButton, Loading, Meter, Segment, Show, Status, Tabs, Tag } from "./ui";
 import { Grid } from "./work";
 
-const field = (name: string, label: string, type = "text", o: Partial<Field> = {}): Field => ({ name, label, type, ...o });
 
 /* ------------------------------------------------ numbers */
 export function Dashboards() {

@@ -21,7 +21,7 @@ simple("employee-categories", m.EmployeeCategory, grants=MASTER, **M)
 simple("cost-centres", m.CostCentre, grants=MASTER, company_path="company", **M)
 simple("profit-centres", m.ProfitCentre, grants=MASTER, company_path="company", **M)
 simple("projects", m.Project, grants=MASTER, company_path="company", **M)
-simple("document-types", m.DocumentType, grants=MASTER, **M)
+simple("document-types", m.DocumentType, grants=MASTER | {"candidate": "all:v"}, **M)
 simple("holiday-calendars", m.HolidayCalendar, "leave", MASTER, search=("name", "code"), natural_key=("code",), lookup=True, company_path="company", shared_when_blank=True, children=(("holidays", "calendar"),))
 simple("holidays", m.Holiday, "leave", MASTER, search=("name",), natural_key=("calendar", "date"), filters=("calendar", "date"), date_field="date", list_fields=("date", "name", "calendar", "optional"))
 

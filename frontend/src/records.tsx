@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, download, type Row, useGet, useRun } from "./api";
 import { useApp } from "./app";
 import { low, day, money, num, sentence, time, when } from "./format";
-import { type Field, Form, options, Picker } from "./form";
+import { type Field, FILLS, Form, KINDS, options, Picker } from "./form";
 import { Icon } from "./icons";
 import { Avatar, Button, Card, Confirm, Dialog, Empty, Head, IconButton, Loading, Markdown, Menu, Problem, Show, Status, Tabs, Tag } from "./ui";
 
@@ -25,12 +25,15 @@ function Nested({ rows }: { rows: any[] }) {
   const grid = Array.isArray(rows[0]), cols: any[] = grid ? rows[0].map((_: any, i: number) => i) : [...new Set(rows.flatMap((r) => Object.keys(r ?? {})))].filter((c) => c !== "ref" && c !== "key");
   return <div className="tablebox"><table>{!grid && <thead><tr>{cols.map((c) => <th key={c}>{sentence(String(c))}</th>)}</tr></thead>}<tbody>{rows.map((r, i) => <tr key={i}>{cols.map((c) => <td key={c}>{r[c] === null ? (grid ? "no limit" : "–") : /^\d+\.\d\d$/.test(String(r[c])) ? <span className="num">{money(r[c], 2)}</span> : plain(r[c])}</td>)}</tr>)}</tbody></table></div>;
 }
+function Questions({ rows }: { rows: Row[] }) {
+  return <ol className="list">{rows.map((q, i) => <li key={i}><div className="grow">{q.type === "note" ? <strong>{q.label}</strong> : q.label}{q.required && q.type !== "note" && <span className="req"> *</span>}<div className="small soft">{[KINDS.find(([k]) => k === q.type)?.[1], q.options?.length && q.options.join(", "), q.fill && `filled in: ${FILLS.find(([k]) => k === q.fill)?.[1] ?? q.fill}`].filter(Boolean).join(". ")}</div></div></li>)}</ol>;
+}
 export function Value({ f, row, link = true }: { f: Field; row: Row; link?: boolean }) {
   const v = row[f.name], label = row[`${f.name}__label`];
   if (f.multiple) return <>{Array.isArray(label) && label.length ? label.join(", ") : "All"}</>;
   if (v === null || v === undefined || v === "") return <span className="soft">–</span>;
   switch (f.type) {
-    case "money": return <>{money(v, Number(v) % 1 ? 2 : 0)}</>;
+    case "money": if (String(row.calc).startsWith("percent") && f.name === "amount") return <>{num(v)}%</>; if (row.calc === "balance" && f.name === "amount") return <span className="soft">–</span>; return <>{money(v, Number(v) % 1 ? 2 : 0)}</>;
     case "number": case "int": return <>{num(v)}</>;
     case "date": return <span className="nowrap">{day(v)}</span>;
     case "datetime": return <span className="nowrap">{when(v)}</span>;
@@ -39,7 +42,7 @@ export function Value({ f, row, link = true }: { f: Field; row: Row; link?: bool
     case "choice": return <Status value={String(v)} label={label || options(f).find(([k]) => k === String(v))?.[1]} />;
     case "link": return link && f.target ? <Link to={recordUrl(f.target, v)}>{label || `#${v}`}</Link> : <>{label || `#${v}`}</>;
     case "file": return <a href={`/api/files/${v}/`} target="_blank" rel="noreferrer">{label || "Open"}</a>;
-    case "json": return <>{plain(v)}</>;
+    case "json": return f.name === "fields" && Array.isArray(v) && v[0]?.label ? <Questions rows={v} /> : <>{plain(v)}</>;
     case "longtext": return <span className="pre">{v}</span>;
     default: return f.name === "colour" ? <span className="row"><i style={{ width: 18, height: 18, borderRadius: 5, background: v }} />{v}</span> : f.name === "status" ? <Status value={String(v)} label={label} /> : typeof v === "object" ? <>{plain(v)}</> : <>{label || String(v)}</>;
   }
@@ -58,10 +61,10 @@ export function ActionButton({ resource, id, action, kind, onDone, size = "", cr
 }
 
 const editable = (m: Meta, isNew: boolean, staff: boolean) => m.fields.filter((f) => !f.readonly && !f.computed && f.name !== "id" && !(f.staff && !staff) && !(isNew && f.name === "status" && m.workflow));
-export function RecordForm({ meta, record, preset, onDone, onCancel }: { meta: Meta; record?: Row; preset?: Row; onDone: (r: Row) => void; onCancel: () => void }) {
+export function RecordForm({ meta, record, preset, start, onDone, onCancel }: { meta: Meta; record?: Row; preset?: Row; start?: Row; onDone: (r: Row) => void; onCancel: () => void }) {
   const staff = !meta.own_only, fields = editable(meta, !record, staff).filter((f) => record || !(preset && f.name in preset)).filter((f) => !(record?._hidden ?? []).includes(f.name) && (staff || f.name !== meta.emp_field));
   const send = async (v: Row, draft = false) => { const r = await api(record ? `r/${meta.key}/${record.id}/` : `r/${meta.key}/`, record ? v : { ...preset, ...v, ...(draft ? { _draft: true } : {}) }, record ? "PATCH" : "POST"); onDone(r); return { ...r, detail: record ? "Saved." : draft ? "Saved as a draft." : meta.workflow ? "Sent for approval." : `${meta.label} added.` }; };
-  return <Form fields={fields} initial={record} changedOnly={!!record} resource={meta.key} submit={record ? "Save changes" : meta.workflow ? "Send for approval" : `Add ${low(meta.label)}`} extra={!record && meta.workflow ? { label: "Save as draft", run: (v) => send(v, true) } : undefined} onSubmit={(v) => send(v)} onCancel={onCancel} />;
+  return <Form fields={fields} initial={record ?? start} changedOnly={!!record} resource={meta.key} submit={record ? "Save changes" : meta.workflow ? "Send for approval" : `Add ${low(meta.label)}`} extra={!record && meta.workflow ? { label: "Save as draft", run: (v) => send(v, true) } : undefined} onSubmit={(v) => send(v)} onCancel={onCancel} />;
 }
 
 const COLUMN: Record<string, (r: Row) => ReactNode> = { image: () => null };
@@ -89,7 +92,7 @@ export function RecordList({ resource, fixed, embedded, title, about, children, 
       : <div className="tablebox"><table className="cards-phone"><thead><tr>{cols.map((c) => <th key={c} className={["money", "number"].includes(fields[c].type) ? "num" : ""} aria-sort={sort === c ? "ascending" : sort === `-${c}` ? "descending" : undefined}>{sortable(c) ? <button onClick={() => patch({ sort: sort === c ? `-${c}` : c })}>{people && c === "first_name" ? "Name" : fields[c].label}{sort.replace("-", "") === c && <Icon name={sort.startsWith("-") ? "down" : "up"} size={13} />}</button> : fields[c].label}</th>)}</tr></thead>
         <tbody>{rows.data.results.map((r: Row) => { const to = recordUrl(resource, r.id); return <tr key={r.id} className="go" onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button,input")) nav(to); }}>{cols.map((c, i) => <td key={c} data-l={fields[c].label} className={`${["money", "number"].includes(fields[c].type) ? "num" : ""} ${r[c] === null || r[c] === "" ? "blank" : ""}`}>{people && c === "first_name" ? <Link className="who" to={to}><Avatar name={`${r.first_name} ${r.last_name}`} /><span><strong>{r.first_name} {r.last_name}</strong><small>{r.code}</small></span></Link> : i === 0 ? <Link className="cell" to={to}>{r[`${c}__label`] || (["date", "datetime", "money", "bool"].includes(fields[c].type) ? <Value f={fields[c]} row={r} link={false} /> : r[c] ? String(r[c]) : r._label)}</Link> : <Value f={fields[c]} row={r} link={false} />}</td>)}</tr>; })}</tbody></table></div>}
     {count > size && <nav className="row between" aria-label="Pages"><Button icon="left" disabled={page <= 1} onClick={() => patch({ page: String(page - 1) })}>Previous</Button><span className="soft">Page {page} of {num(Math.ceil(count / size))}</span><Button disabled={page * size >= count} onClick={() => patch({ page: String(page + 1) })}>Next<Icon name="right" size={18} /></Button></nav>}
-    {creating && isNew && <Dialog wide title={m.workflow ? `New ${low(m.label)}` : `Add ${low(m.label)}`} onClose={() => { setCreating(false); if (params.has("new")) patch({}); }}>{!can(resource, "create") ? null : <RecordForm meta={m} preset={fixed} onCancel={() => setCreating(false)} onDone={() => { setCreating(false); if (params.has("new")) patch({}); }} />}</Dialog>}</section>;
+    {creating && isNew && <Dialog wide title={m.workflow ? `New ${low(m.label)}` : `Add ${low(m.label)}`} onClose={() => { setCreating(false); if (params.has("new")) patch({}); }}>{!can(resource, "create") ? null : <RecordForm meta={m} preset={fixed} start={params.has("new") ? Object.fromEntries(Object.entries(own).filter(([k]) => fields[k])) : undefined} onCancel={() => setCreating(false)} onDone={() => { setCreating(false); if (params.has("new")) patch({}); }} />}</Dialog>}</section>;
 }
 export function ListPage() { const { key } = useParams(); return <RecordList key={key} resource={key!} />; }
 
@@ -118,7 +121,7 @@ export function Details({ meta, record, skip = [] }: { meta: Meta; record: Row; 
 }
 export const SUMMARY: Record<string, string> = { candidates: "resume", applications: "feedback", appraisals: "appraisal", surveys: "survey", tickets: "ticket", policies: "policy" };
 /** Any record: what it says, what can be done, where its approval stands, what belongs to it and what changed. */
-export function RecordPage({ resource, id, top, children, skipActions }: { resource: string; id: number; top?: (r: Row) => ReactNode; children?: (r: Row) => ReactNode; skipActions?: string[] }) {
+export function RecordPage({ resource, id, top, children, skipActions, skipDetails }: { skipDetails?: string[];  resource: string; id: number; top?: (r: Row) => ReactNode; children?: (r: Row) => ReactNode; skipActions?: string[] }) {
   const meta = useMeta(resource), rec = useGet(`r/${resource}/${id}/`), nav = useNavigate(), [tab, setTab] = useState("");
   const m = meta.data;
   if (rec.error && !rec.data) return <Problem error={rec.error} retry={() => rec.refetch()} />;
@@ -126,7 +129,7 @@ export function RecordPage({ resource, id, top, children, skipActions }: { resou
   const r = rec.data, tabs: [string, string][] = [...m.children.map((c) => [c.key, c.label] as [string, string]), ["history", "History"]], at = tab || tabs[0][0], kid = m.children.find((c) => c.key === at);
   const criteria = resource === "award-nominations" ? r.criteria?.map((c: Row) => c.criterion) : undefined;
   return <div className="stack l"><Head title={r._label} back={[`/r/${resource}`, m.label_plural]} about={<span className="row">{r.status && <Status value={r.status} label={r.status__label ?? options(m.fields.find((f) => f.name === "status") ?? { name: "", label: "", type: "" }).find(([k]) => k === r.status)?.[1]} />}<span>Added {day(r.created_at)}</span></span>}><Actions resource={resource} record={r} skip={skipActions} criteria={criteria} /><EditDelete meta={m} record={r} onGone={() => nav(`/r/${resource}`)} /></Head>
-    {top?.(r)}{r._workflow?.steps?.length > 0 && <Flow workflow={r._workflow} />}<Details meta={m} record={r} />{SUMMARY[resource] && <Summary resource={resource} id={id} />}{children?.(r)}
+    {top?.(r)}{r._workflow?.steps?.length > 0 && <Flow workflow={r._workflow} />}<Details meta={m} record={r} skip={skipDetails} />{SUMMARY[resource] && <Summary resource={resource} id={id} />}{children?.(r)}
     <Tabs label="More about this record" items={tabs} value={at} onChange={setTab} />{kid ? <RecordList key={kid.key} embedded resource={kid.key} title={kid.label} fixed={{ [kid.field]: id }} /> : <History resource={resource} id={id} />}</div>;
 }
 export function DetailPage() { const { key, id } = useParams(); return <RecordPage key={`${key}${id}`} resource={key!} id={Number(id)} />; }

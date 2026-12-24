@@ -340,6 +340,8 @@ class LetterTemplate(Base):
     version = models.PositiveIntegerField(default=1)
     active = models.BooleanField(default=True)
     requires_signature = models.BooleanField(default=True)
+    company = models.ForeignKey("org.Company", models.CASCADE, null=True, blank=True, related_name="+", help_text="Only for this company. Empty means every company without a template of its own.")
+    look = models.JSONField(default=dict, blank=True, help_text="Font, size and colours.")
 
     class Meta(Base.Meta):
         unique_together = [("key", "version")]
@@ -362,6 +364,9 @@ class Letter(Base):
     signature_name = models.CharField(max_length=120, blank=True)
     signature_hash = models.CharField(max_length=64, blank=True)
     acknowledged_at = models.DateTimeField(null=True, blank=True)
+    signed_at = models.DateTimeField(null=True, blank=True)
+    signed_copy = models.ForeignKey("core.Document", models.SET_NULL, null=True, blank=True, related_name="+", help_text="The scan, if it was signed on paper.")
+    look = models.JSONField(default=dict, blank=True)
     restricted = models.BooleanField(default=False)
 
     def __str__(self):
@@ -419,6 +424,11 @@ class CustomForm(Base):
     description = models.TextField(blank=True)
     fields = models.JSONField(default=list, help_text="A list of questions: key, label, type, required and options.")
     needs_approval = models.BooleanField(default=False)
+    at_joining = models.BooleanField(default=False, verbose_name="Every new joiner must fill it in")
+    applies_to = models.JSONField(default=list, blank=True, help_text="Only for joiners who match.")
+    signature = models.BooleanField(default=False, verbose_name="Must be signed")
+    basis = models.CharField(max_length=250, blank=True, verbose_name="Why it is needed", help_text="For example the law and rule that asks for it.")
+    version = models.PositiveIntegerField(default=1)
     active = models.BooleanField(default=True)
 
 
@@ -426,6 +436,10 @@ class FormSubmission(Requestable):
     form = models.ForeignKey(CustomForm, models.PROTECT, related_name="submissions")
     employee = models.ForeignKey("people.Employee", models.CASCADE, related_name="+")
     answers = models.JSONField(default=dict)
+    questions = models.JSONField(default=list, editable=False, help_text="The questions as they were when it was filled in.")
+    version = models.PositiveIntegerField(default=1, editable=False)
+    signed_name = models.CharField(max_length=120, blank=True)
+    signed_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     def __str__(self):
         return f"{self.form} from {self.employee}"

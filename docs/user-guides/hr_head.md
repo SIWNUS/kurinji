@@ -300,9 +300,21 @@ Candidates by stage.
 - The resume check advises. Nobody is rejected until a person does it.
 - Moving to offered, hired or rejected needs details, so it is done on the candidate's page.
 
+### Interviews
+
+Lists interviews you have access to. Press a row to open it.
+
+### Exams
+
+Lists exams you have access to. Press a row to open it.
+
 ### Offers
 
 Lists offers you have access to. Press a row to open it.
+
+### Paused candidates
+
+Lists paused candidates you have access to. Press a row to open it.
 
 ## Growth
 
@@ -462,6 +474,19 @@ See “Final settlements” above.
 ### Compliance calendar
 
 Lists compliance calendar you have access to. Press a row to open it.
+
+### Payment settings
+
+Everything that turns a yearly CTC into pay, for one company.
+
+1. Choose the company.
+2. Type a CTC to see pay, deductions and take-home.
+3. Press “Change” beside a rule to give this company its own value from a date.
+4. If the companies differ, give one its own copy of the salary structure.
+
+**Good to know**
+
+- A value of your own is not checked against the law. Ask your payroll adviser.
 
 ### Statutory rules
 

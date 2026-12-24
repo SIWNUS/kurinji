@@ -148,6 +148,104 @@ class InterviewReply(APIView):
         return Response({"detail": "Thank you. The recruiter has your answer."})
 
 
+class ExamView(APIView):
+    """The candidate's own exam. Everybody else gets "not found"."""
+
+    def one(self, request, pk):
+        from talent.models import ExamSitting
+
+        x = ExamSitting.objects.select_related("exam", "application__job__company", "application__candidate").filter(Q(application__candidate=request.user.candidate_id or 0) | Q(application__candidate__employee=request.user.employee_id or 0), pk=pk).first()
+        if not x:
+            raise Http404
+        return x
+
+    @docs("exam_show", "The candidate's exam, with the questions once it has started", tag="Recruitment")
+    def get(self, request, pk):
+        from talent import exams
+
+        x = self.one(request, pk)
+        if x.status == "started" and x.ends_at + exams.GRACE < timezone.now():
+            x = exams.finish(x)
+        return Response(exams.for_candidate(x))
+
+    @docs("exam_do", "Start, answer, watch or hand in the exam", {"do": s.ChoiceField(["start", "answer", "watch", "finish"]), "agreed": s.BooleanField(required=False), "picture": s.CharField(required=False), "sign": s.CharField(required=False), "number": s.IntegerField(required=False), "choice": s.IntegerField(required=False)}, tag="Recruitment")
+    def post(self, request, pk):
+        from talent import exams
+
+        x, d = self.one(request, pk), request.data
+        what = d.get("do")
+        if what == "start":
+            x = exams.start(x, d.get("agreed") is True, d.get("picture"))
+        elif what == "answer":
+            exams.answer(x, d.get("number"), d.get("choice"))
+            return Response({"saved": True})
+        elif what == "watch":
+            exams.watch(x, d.get("picture"), str(d.get("sign") or ""))
+            return Response({"saved": True})
+        elif what == "finish":
+            x = exams.finish(x)
+        else:
+            raise Problem("Unknown step.", "do")
+        return Response(exams.for_candidate(x))
+
+
+class Joining(APIView):
+    """What a candidate with an accepted offer still has to give."""
+
+    def who(self, request):
+        if not request.user.candidate_id or request.user.employee_id:
+            raise Http404
+        return request.user.candidate
+
+    @docs("joining_show", "Details a new joiner gives before the first day", tag="Recruitment")
+    def get(self, request):
+        from talent import joining
+
+        return Response(joining.show(self.who(request)))
+
+    @docs("joining_save", "Save those details", tag="Recruitment")
+    def post(self, request):
+        from talent import joining
+
+        e = joining.save(self.who(request), request.data if isinstance(request.data, dict) else {})
+        return Response({"detail": f"Thank you. You are {e.code} now." if e else "Thank you. Your details are saved.", "code": e.code if e else ""})
+
+
+class Missing(APIView):
+    @docs("joining_missing", "What stands between an accepted offer and the staff record", tag="Recruitment")
+    def get(self, request, pk):
+        from talent import joining, rounds
+
+        access, r = Access.of(request.user), REGISTRY["offers"]
+        o = access.filter(r).filter(pk=pk).select_related("application__candidate").first()
+        if not o or not access.beyond_own(r, "view"):
+            raise Http404
+        waiting = o.response == "accepted" and o.application.stage not in ("hired", "rejected", "withdrawn")
+        return Response({"waiting": waiting, "by_itself": bool(rounds.option("create_staff_by_itself", True)), "missing": [{"who": a, "what": b} for a, b in joining.missing(o)] if waiting else []})
+
+
+class Rounds(APIView):
+    @docs("rounds", "Where a candidate stands in the rounds before an offer", tag="Recruitment")
+    def get(self, request, pk):
+        from talent import exams, rounds
+
+        access, r = Access.of(request.user), REGISTRY["applications"]
+        app = access.filter(r).filter(pk=pk).select_related("job", "candidate").first()
+        if not app or not access.beyond_own(r, "view"):
+            raise Http404
+        out = []
+        for x in rounds.state(app):
+            i = x.pop("item")
+            if x["key"] == "exam":
+                x["exam"] = exams.for_recruiter(i) if i else None
+            elif i:
+                x["interview"] = {"id": i.pk, "at": i.starts_at, "mode": i.get_mode_display(), "place": i.place, "reply": i.reply, "note": i.result_note, "scored": i.scorecards.count(), "panel": i.panel.count()}
+            out.append(x)
+        pause = app.candidate.blocks.filter(until__gt=timezone.localdate(), lifted_at__isnull=True).order_by("-until").first()
+        ready = rounds.exam_for(app.job) if app.job.process == "four_rounds" else None
+        return Response({"rounds": out, "exam_ready": bool(ready), "paused_until": pause.until if pause else None})
+
+
 class Pipeline(APIView):
     @docs("pipeline", "Candidates by stage", tag="Recruitment")
     def get(self, request):
@@ -184,7 +282,7 @@ class Compare(APIView):
             raise Problem("You do not have permission to compare candidates.", code=403)
         qs = access.filter(r).select_related("candidate", "job")
         ids = [i for i in request.GET.get("ids", "").split(",") if i.isdigit()][:6]
-        qs = qs.filter(pk__in=ids) if ids else qs.filter(job=request.GET.get("job") if request.GET.get("job", "").isdigit() else 0, stage__in=["shortlisted", "assessment", "interview", "hr_interview", "selected", "offered"])[:6]
+        qs = qs.filter(pk__in=ids) if ids else qs.filter(job=request.GET.get("job") if request.GET.get("job", "").isdigit() else 0, stage__in=["shortlisted", "assessment", "interview", "onsite", "hr_interview", "selected", "offered"])[:6]
         pay = access.sees("candidate_pay")
         out = []
         for a in qs:

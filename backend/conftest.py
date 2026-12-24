@@ -156,7 +156,7 @@ class World:
         self.daily = EmployeeCategory.objects.create(code="DAILY", name="Daily wage", pay_basis="daily")
         self.cycle = PayCycle.objects.create(code="SITE", name="1st to last day", start_day=1)
         self.corporate = PayCycle.objects.create(code="CORP", name="26th to 25th", start_day=26)
-        self.structure = SalaryStructure.objects.create(name="Test")
+        self.structure = SalaryStructure.objects.create(name="Test", is_default=True)
         self.shift = Shift.objects.create(code="DAY", name="Day", start=datetime.time(9), end=datetime.time(18), break_minutes=60)
         self.night = Shift.objects.create(code="NIGHT", name="Night", start=datetime.time(22), end=datetime.time(6), break_minutes=0)
         self.assignment = ShiftAssignment.objects.create(shift=self.shift, start=D(2020, 1, 1), week_offs=[6])

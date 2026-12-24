@@ -1,6 +1,7 @@
 import datetime
 
 from django.conf import settings
+from django.contrib.sessions.middleware import SessionMiddleware
 from django.http import JsonResponse
 from django.utils import timezone
 
@@ -13,6 +14,17 @@ def client_ip(request):
     n = settings.TRUSTED_PROXY_COUNT
     chain = [p.strip() for p in request.META.get("HTTP_X_FORWARDED_FOR", "").split(",") if p.strip()]
     return chain[-n] if n and len(chain) >= n else request.META.get("REMOTE_ADDR", "")
+
+
+class Sessions(SessionMiddleware):
+    """Only signing out removes the cookie. A late request with an ended session would otherwise remove the cookie of the new sign-in."""
+
+    def process_response(self, request, response):
+        response = super().process_response(request, response)
+        c = response.cookies.get(settings.SESSION_COOKIE_NAME)
+        if c is not None and not c.value and request.path != "/api/auth/logout/":
+            del response.cookies[settings.SESSION_COOKIE_NAME]
+        return response
 
 
 class SecurityHeadersMiddleware:

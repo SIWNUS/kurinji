@@ -67,11 +67,17 @@ def apply(rec, job, name, **kw):
     return c, rec.send("post", "r/applications/", {"job": job.pk, "candidate": c["id"]})
 
 
-def interviewed(app):
-    """An interview that was held, which “Selected” needs."""
-    from talent.models import Interview
+def interviewed(app, but=()):
+    """All four rounds passed, which “Selected” needs."""
+    from talent.models import Exam, ExamSitting, Interview
 
-    Interview.objects.create(application_id=app["id"], starts_at=timezone.now() - DAY, status="completed")
+    now, key = timezone.now(), app["id"]
+    if "exam" not in but:
+        exam, _ = Exam.objects.get_or_create(title="Theory", status="approved")
+        ExamSitting.objects.create(application_id=key, exam=exam, status="finished", open_until=now, finished_at=now, score=80, passed=True)
+    for r in ("technical", "onsite", "hr"):
+        if r not in but:
+            Interview.objects.create(application_id=key, round=r, starts_at=now - DAY, status="completed", result="passed")
 
 
 def test_recruitment_from_screening_to_selection(web, w, rec, job, today, mailoutbox):
@@ -85,6 +91,7 @@ def test_recruitment_from_screening_to_selection(web, w, rec, job, today, mailou
     rec.send("post", f"r/applications/{a['id']}/do/screen/", {"eligible": True, "note": "Has the certificate"})
     assert Application.objects.get(pk=a["id"]).stage == "screening"
     rec.send("post", f"r/applications/{a['id']}/do/move/", {"stage": "shortlisted"})
+    interviewed(a, but=["hr"])
     panel = w.employee()
     interviewer = web(w.user(panel, "employee"))
     iv = rec.send("post", "r/interviews/", {"application": a["id"], "round": "hr", "starts_at": (timezone.now() + DAY).isoformat(), "minutes": 30, "mode": "in_person", "place": "Office", "panel": [panel.pk]})
@@ -96,8 +103,8 @@ def test_recruitment_from_screening_to_selection(web, w, rec, job, today, mailou
     rec.send("post", f"r/applications/{b['id']}/do/move/", {"stage": "shortlisted"})
     both = rec.read(f"compare/?ids={a['id']},{b['id']}")
     assert {x["name"] for x in both} == {"Arun", "Bina"} and both[0]["skills_match"] == ["welding"] and both[0]["skills_missing"] == ["piping"]
-    rec.send("post", f"r/interviews/{iv['id']}/do/complete/")
-    rec.send("post", f"r/applications/{a['id']}/do/move/", {"stage": "selected"})
+    rec.send("post", f"r/interviews/{iv['id']}/do/pass/")
+    assert Application.objects.get(pk=a["id"]).stage == "selected"  # the last round moves the candidate by itself
     mailoutbox.clear()
     rec.send("post", f"r/applications/{b['id']}/do/reject/", {"reason": "experience", "note": "Try next year", "keep": True, "tell": True})
     x = Application.objects.get(pk=b["id"])
@@ -147,7 +154,7 @@ def test_offer_revision_acceptance_and_checks(web, w, rec, hr, job, ok, simple, 
 
     _, a = apply(rec, job, "Arun")
     interviewed(a)
-    for s in ("shortlisted", "interview", "selected"):
+    for s in ("shortlisted", "onsite", "selected"):
         rec.send("post", f"r/applications/{a['id']}/do/move/", {"stage": s})
     o = offer_for(rec, w, a, today)
     assert rec.read(f"r/offers/{o['id']}/")["breakup"]  # the salary proposal shows each component
@@ -257,7 +264,7 @@ def test_probation_is_confirmed_extended_and_remembered(web, w, hr, ok, today):
     a, b = Employee.objects.get(pk=a.pk), Employee.objects.get(pk=b.pk)
     assert a.confirmed_on and b.probation_end == today + 90 * DAY and not b.confirmed_on
     kinds = set(Letter.objects.filter(employee__in=[a, b]).values_list("template__key", flat=True))
-    assert any("confirm" in k for k in kinds) and any("exten" in k for k in kinds), kinds
+    assert "appointment" in kinds and any("exten" in k for k in kinds), kinds
     assert hr.read(f"r/probation-reviews/?employee={b.pk}")["count"] == 1
     assert w.grade.probation_months == 6
 
