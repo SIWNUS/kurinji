@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { api, type Row, useGet, useRun } from "./api";
 import { signOut, useApp } from "./app";
 import { Assistant } from "./assistant";
+import { DemoBar } from "./demo";
 import { ago } from "./format";
 import { Icon, Mark } from "./icons";
 import { flush, waiting } from "./offline";
@@ -70,11 +71,11 @@ export function Shell() {
   useEffect(() => { setSide(false); if (!at.hash) scrollTo(0, 0); }, [at.pathname, at.hash]);
   useEffect(() => { const on = () => { setOnline(navigator.onLine); void flush().then(() => setPending(waiting().length)); }; on(); window.addEventListener("online", on); window.addEventListener("offline", on); window.addEventListener("punch-saved", on); return () => { window.removeEventListener("online", on); window.removeEventListener("offline", on); window.removeEventListener("punch-saved", on); }; }, []);
   const tour = useCallback(() => { setSpot(TOUR); }, []);
-  useEffect(() => { const want = new URLSearchParams(at.search).get("tour") === "1"; if (want || (!me.preferences.tour && at.pathname === "/")) { const t = setTimeout(tour, 500); if (want) nav("/", { replace: true }); return () => clearTimeout(t); } }, [at.search]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const want = new URLSearchParams(at.search).get("tour") === "1"; if (want || (!state.demo && !me.preferences.tour && at.pathname === "/")) { const t = setTimeout(tour, 500); if (want) nav("/", { replace: true }); return () => clearTimeout(t); } }, [at.search]); // eslint-disable-line react-hooks/exhaustive-deps
   const finish = () => { if (spot === TOUR) void run(() => api("me/", { preferences: { tour: true } }, "PATCH"), { ok: null }); setSpot(null); };
   const items = role.menu.flatMap((s) => s.items).slice(0, 3), short = (l: string) => l.length > 14 ? l.split(" ").slice(0, 2).join(" ").replace(/ (and|for|or|of)$/, "") : l;
   return <><a className="skip" href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Skip to content</a>
-    {state.practice && <div className="practice">Practice mode. Everyone here is invented.<Button size="sm" onClick={() => void run(() => api("auth/practice/", { on: false }), { ok: null, quiet: true }).then((r) => { if (r) location.href = "/"; })}>Leave practice</Button></div>}{!online && <div className="offline" role="status">No connection. You can still punch; it will be sent when the connection is back.</div>}{online && pending > 0 && <div className="practice" role="status">{pending} saved {pending === 1 ? "punch is" : "punches are"} waiting to be sent.</div>}
+    {state.demo && !state.practice && <DemoBar />}{state.practice && <div className="practice">Practice mode. Everyone here is invented.<Button size="sm" onClick={() => void run(() => api("auth/practice/", { on: false }), { ok: null, quiet: true }).then((r) => { if (r) location.href = "/"; })}>Leave practice</Button></div>}{!online && <div className="offline" role="status">No connection. You can still punch; it will be sent when the connection is back.</div>}{online && pending > 0 && <div className="practice" role="status">{pending} saved {pending === 1 ? "punch is" : "punches are"} waiting to be sent.</div>}
     <div className="shell">{side && <div className="scrim" style={{ zIndex: 48 }} onClick={() => setSide(false)} />}<Side key={role.key} open={side} close={() => setSide(false)} />
       <div style={{ minWidth: 0 }}><header className="topbar"><span className="only-phone"><IconButton icon="menu" label="Menu" onClick={() => setSide(true)} /></span><SearchBox /><span className="grow not-phone" />{me.roles.length > 1 && <select className="in sm not-phone" aria-label="Role" data-help="role" value={role.key} onChange={(e) => { setRole(e.target.value); nav("/"); }}>{me.roles.map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}</select>}
         <span data-help="ask"><IconButton icon="spark" label="Ask the assistant" onClick={() => setPanel(panel === "ask" ? "" : "ask")} /></span><span data-help="bell"><IconButton icon="bell" label="Notifications" count={counts.data?.notifications} onClick={() => setPanel(panel === "bell" ? "" : "bell")} /></span><span data-help="help"><IconButton icon="help" label="Help for this screen" onClick={() => setPanel(panel === "help" ? "" : "help")} /></span>

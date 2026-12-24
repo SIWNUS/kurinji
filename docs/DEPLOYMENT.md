@@ -14,7 +14,7 @@
 4. Read the setup code: `docker compose -f compose.prod.yml logs setup`
 5. Open `https://your-domain`, choose **Set up my company** and create the first account. Turn on two-step sign-in for it under **Account**.
 
-Leave `DEMO_DATA=0` on a live installation.
+Leave `DEMO_DATA=0` on a live installation, and never set `DEMO_MODE`: with it anyone can sign in as the demo accounts.
 
 Phone notifications: `docker compose -f compose.prod.yml run --rm --no-deps api python manage.py push_keys`, copy both lines into `.env`, and start again.
 

@@ -153,6 +153,8 @@ class Demo:
         female = r.random() < 0.32
         first, last = r.choice(T.FEMALE if female else T.MALE), r.choice(T.LAST)
         born = D(self.today.year - r.randrange(21, 57), r.randrange(1, 13), r.randrange(1, 29))
+        youngest = {"CEO": 44, "HEAD": 36, "MGR": 30}.get(kw["designation"].code, 19)  # on the day of joining
+        born = min(born, kw["joined_on"] - DAY * (365 * youngest + 10 + n * 37 % 1300))
         site = kw["site"]
         e = Employee(code=f"{site.company.code}{n:05d}", first_name=first, last_name=last, gender="female" if female else "male", birth_date=born, marital_status=r.choice(["single", "married"]), blood_group=r.choice(["A+", "B+", "O+", "AB+", "O-"]), phone=f"90000{n:05d}", personal_email=f"person{n}@example.com",
                      current_address=f"{r.randrange(1, 200)} Example Street, {site.city}", company=site.company, cost_centre=self.cc[site.code], project=self.project.get(site.code), pan=f"{''.join(r.choice('ABCDEFGHJKLMNPRSTUVWXYZ') for _ in range(3))}P{last[0]}{r.randrange(1000, 9999)}{r.choice('ABCDEFGHJK')}", uan=f"1000{n:08d}", esi_number=f"99{n:08d}", **kw)
@@ -443,7 +445,7 @@ class Demo:
 
     def work(self):
         from org.models import HeadcountPlan
-        from payroll.models import Claim, Loan, TaxDeclaration, TravelRequest
+        from payroll.models import Claim, EmployeeSalary, Loan, TaxDeclaration, TravelRequest
         from people.models import Asset, AssetAllocation, Contract, EmergencyContact, EmployeeDocument, FamilyMember, Movement, ProbationReview
         from workforce.models import AttendanceDay, LeaveRequest, OutdoorRequest, OvertimeRequest, Regularisation
 
@@ -465,7 +467,7 @@ class Demo:
         d = t + DAY * (2 if (t + DAY * 2).weekday() != 6 else 3)
         for e in team[2:4]:
             self.ask("outdoor", OutdoorRequest.objects.create(employee=e, kind="on_duty", start=d, end=d, place="Client office", purpose="Progress meeting"), e)
-        crew = [e for e in self.everyone if e.department.code == "PROD" and e.status == "active" and e.category.code == "STAFF"]
+        crew = [e for e in self.everyone if e.department.code == "PROD" and e.status == "active" and e.category.code == "STAFF" and e.designation.code not in ("HEAD", "MGR", "SUP")]
         for e in crew[:6]:
             self.ask("overtime", OvertimeRequest.objects.create(employee=e, date=t - DAY * 2, hours=2, reason="Urgent order"), e)
         for i, e in enumerate([me, *team[1:6], *r.sample(others, min(len(others), 20))]):
@@ -478,9 +480,13 @@ class Demo:
         self.ask("travel", TravelRequest.objects.create(employee=me, purpose="Joint inspection", destination="Bengaluru", start=t + DAY * 9, end=t + DAY * 10, estimated_cost=6500, advance_requested=3000), me)
         self.ask("loan", Loan.objects.create(employee=team[-1], type=self.loan_types[0], amount=15000, instalments=3, start_recovery=add_months(month_start(t), 1), purpose="School fees"), team[-1])
         self.ask("tax-declaration", TaxDeclaration.objects.create(employee=me, year=tax_year(t), regime="new"), me)
+        cost: dict[tuple, Decimal] = {}
+        for x in EmployeeSalary.objects.filter(end__isnull=True, employee__status="active").select_related("employee"):
+            k = (x.employee.site_id, x.employee.department_id, x.employee.designation_id)
+            cost[k] = cost.get(k, Decimal(0)) + (x.annual_ctc or x.daily_rate * 312)
         for site in self.site.values():
             for dept, des, n in {(e.department_id, e.designation_id): 0 for e in self.everyone if e.site_id == site.pk and e.status == "active"} and self.strength(site):
-                HeadcountPlan.objects.create(year=tax_year(t), company=site.company, site=site, department_id=dept, designation_id=des, approved=n + (n // 12) + (n > 3), salary_budget=n * 300000, status="approved")
+                HeadcountPlan.objects.create(year=tax_year(t), company=site.company, site=site, department_id=dept, designation_id=des, approved=n + (n // 12) + (n > 3), salary_budget=round(cost.get((site.pk, dept, des), Decimal(0)) * Decimal("1.03"), -3), status="approved")
         kinds = {x.code: x for x in __import__("org.models", fromlist=["DocumentType"]).DocumentType.objects.all()}
         docs = []
         for e in self.everyone:
@@ -543,6 +549,17 @@ class Demo:
                     if done:
                         for p in panel[:2]:
                             Scorecard.objects.create(interview=iv, interviewer=p, scores={"Knowledge": r.randrange(2, 6), "Communication": r.randrange(2, 6), "Safety": r.randrange(2, 6)}, strengths="Clear about past work", concerns="Little experience with planning tools", recommendation=r.choice(["yes", "strong_yes", "no"]))
+        # Positions that were filled in the last months, by people who work here now.
+        new = sorted((e for e in self.everyone if e.status == "active" and e.category.code == "STAFF"), key=lambda e: e.joined_on, reverse=True)[:6]
+        for i, e in enumerate(new):
+            said = min(e.joined_on, t) - DAY * (12 + i * 3)
+            req = Requisition.objects.create(title=str(e.designation), company=e.company, site=e.site, department=e.department, designation=e.designation, openings=1, needed_by=e.joined_on, budget_ctc=600000, justification="Replacement", requested_by=e.manager, status="approved", approved_on=said - DAY * (24 + i * 5))
+            job = Job.objects.create(requisition=req, title=req.title, slug=f"filled-{i + 1}", company=e.company, site=e.site, department=e.department, body="This position is filled.", status="filled", posted_on=req.approved_on, external=False, internal=False)
+            c = Candidate.objects.create(name=e.name, email=f"joined{i}@example.com", phone=f"93000{i:05d}", source="careers_site", skills=[])
+            app = Application.objects.create(job=job, candidate=c, reference=f"F{i:05d}", stage="hired", applied_on=req.approved_on + DAY * 5, selected_on=said - DAY * 4)
+            o = Offer.objects.create(application=app, designation=e.designation, grade=e.grade, category=e.category, manager=e.manager, structure=self.struct["site"], annual_ctc=540000, joining_on=e.joined_on, expires_on=said + DAY * 7, status="approved")
+            Offer.objects.filter(pk=o.pk).update(response="accepted", sent_at=at(said - DAY * 2, datetime.time(11), IST), responded_at=at(said, datetime.time(16), IST), accepted_name=e.name)
+
         from core.models import User
 
         picked = list(Application.objects.filter(stage="selected").select_related("job__department", "candidate").order_by("pk")[:3])

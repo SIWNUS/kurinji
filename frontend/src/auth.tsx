@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Link, Route, Routes, useLocation, useSearchParams } from "react-router";
 import { api, type Row, useRun } from "./api";
 import { Button, Toasts } from "./ui";
+import { DemoStart } from "./demo";
 import { Hills } from "./hills";
 import { Mark } from "./icons";
 
@@ -48,8 +49,9 @@ export function NewPassword({ done }: { done: () => void }) {
   const [error, setError] = useState(""), { run, busy } = useRun();
   return <Gate title="Change your password"><form onSubmit={(e) => { const v = values(e); if (v.new !== v.again) { setError("The two passwords are different. Type them again."); return; } void run(() => api("auth/password/", { old: v.old, new: v.new }), { quiet: true, onError: (x) => setError(x.message) }).then((r) => r && done()); }}><h1>Choose your own password</h1><p className="soft">The one you were given works only once.</p>{error && <div className="note bad-n" role="alert">{error}</div>}<Text label="Password you were given" name="old" type="password" auto="current-password" /><Text label="New password" name="new" type="password" auto="new-password" hint="At least 10 characters. A few unrelated words work well." /><Text label="Type it again" name="again" type="password" auto="new-password" /><Button type="submit" kind="main" busy={busy}>Save password</Button></form></Gate>;
 }
-export function AuthRoutes({ sso, again, fresh, loading }: { sso: boolean; again: () => void; fresh: boolean; loading: boolean }) {
+export function AuthRoutes({ sso, again, fresh, loading, demo }: { sso: boolean; again: () => void; fresh: boolean; loading: boolean; demo: boolean }) {
   const at = useLocation(), [start] = useState(fresh || loading); // stays until the page is opened again, so the demo password is not lost
+  const [typed, setTyped] = useState(false);
   if (start) return <First loading={loading} />;
-  return <Routes key={at.pathname}><Route path="/forgot" element={<Ask title="Forgot password" about="Type your email or worker code. If your account has an email address, we will send a link to it." label="Email or worker code" name="username" path="auth/forgot/" button="Send me a link" />} /><Route path="/reset" element={<Reset />} /><Route path="/candidate-link" element={<Candidate />} /><Route path="*" element={<SignIn sso={sso} again={again} />} /></Routes>;
+  return <Routes key={at.pathname}><Route path="/forgot" element={<Ask title="Forgot password" about="Type your email or worker code. If your account has an email address, we will send a link to it." label="Email or worker code" name="username" path="auth/forgot/" button="Send me a link" />} /><Route path="/reset" element={<Reset />} /><Route path="/candidate-link" element={<Candidate />} /><Route path="*" element={demo && !typed ? <Gate title="Demo"><DemoStart typed={() => setTyped(true)} /></Gate> : <SignIn sso={sso} again={again} />} /></Routes>;
 }

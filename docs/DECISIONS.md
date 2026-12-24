@@ -69,3 +69,6 @@ One line each: what was unclear, and what was chosen.
 - The design follows the Nilgiri hills and the paper attendance register: hill green, kurinji blue, marigold.
 - The shared phone asks for a head turn to a random side. Without a turn it asks once more, then the supervisor decides. The phone picks the side itself, so that it also works without a connection.
 - A camera judges liveness by the average of twelve seconds, so a photograph with a few good pictures is not recorded.
+- Demo mode is a switch of the server (`DEMO_MODE`), off by default and not passed on by `compose.prod.yml`. It signs in only the named demo accounts, whatever is asked for.
+- The demo fills its own days, so that it never looks abandoned. A few people at the sites work on rest days for the same reason.
+- “Payroll cost against budget” uses the last month in which every run is finished, because half a payroll against a whole budget misleads.

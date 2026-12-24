@@ -15,7 +15,7 @@ PY
     python manage.py migrate --noinput -v1 & live=$!
     python manage.py migrate --noinput -v0 --database practice & practice=$!
     wait $live && wait $practice
-    if [ "${DEMO_DATA:-0}" = 1 ]; then python manage.py seed_demo; fi   # does nothing when there are employees
+    if [ "${DEMO_DATA:-0}" = 1 ] || [ "${DEMO_MODE:-0}" = 1 ]; then python manage.py seed_demo; fi   # with employees already there it adds nothing, except the days a demo missed
     python manage.py setup_system
     # Practice mode has its own invented people. It is filled once and can be reset by each user.
     python manage.py seed_demo --practice --size 90 -v0

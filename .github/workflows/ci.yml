@@ -80,5 +80,10 @@ jobs:
       - run: docker compose up -d --build --wait --wait-timeout 300
       - run: curl -fsS http://localhost:8080/api/health/
       - run: scripts/backup.sh /tmp/backup && YES=1 scripts/restore.sh /tmp/backup/* && docker compose up -d --wait
+      - name: The demo starts with one command and lets a visitor in
+        run: |
+          docker compose down
+          docker compose --env-file demo.env up -d --wait --wait-timeout 600
+          curl -fsS http://localhost:8080/api/auth/demo/ | python3 -c "import json, sys; d = json.load(sys.stdin); assert len(d['people']) == 10 and len(d['steps']) == 12, d"
       - if: failure()
-        run: docker compose logs --tail 100
+        run: docker compose logs --tail 100; docker compose --env-file demo.env logs --tail 100

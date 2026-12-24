@@ -209,7 +209,7 @@ def payroll_cost(x):
     return (d["g"] or Decimal(0)) + (d["e"] or Decimal(0))
 
 
-@kpi("payroll_cost_variance", "Payroll cost against budget", "%", False, "(Actual cost − budget) ÷ budget")
+@kpi("payroll_cost_variance", "Payroll cost against budget", "%", False, "(Actual cost − budget) ÷ budget, for the last month in which every run is finished")
 def _(x):
     months = max((x.end.year - x.start.year) * 12 + x.end.month - x.start.month + 1, 1)
     b, cost = salary_budget(x) * months / 12, payroll_cost(x)
@@ -399,5 +399,21 @@ def measured(key, today, q=None):
     first = add_months(today.replace(day=1), 1 - months)
     if key in ("attendance_rate", "absenteeism_rate", "overtime_percentage"):
         first = today - DAY * 30
+    if key == "payroll_cost_variance":
+        return value(key, paid_month(today, q))
     return value(key, Scope(first, today, q))
+
+
+def paid_month(today, q=None):
+    """The last month in which every payroll run is finished. Half a payroll must not be compared with a whole budget."""
+    from payroll.models import PayrollRun
+
+    first = today.replace(day=1)
+    for back in range(1, 4):
+        start = add_months(first, -back)
+        x = Scope(start, add_months(start, 1) - DAY, q)
+        runs = PayrollRun.objects.filter(x.at("company", None) if q else Q(), end__range=(x.start, x.end))
+        if runs.exists() and not runs.exclude(status__in=["locked", "paid"]).exists():
+            return x
+    return Scope(add_months(first, -1), first - DAY, q)
 

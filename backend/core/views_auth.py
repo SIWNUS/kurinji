@@ -13,7 +13,7 @@ from django.core import signing
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.http import HttpResponseRedirect
+from django.http import Http404, HttpResponseRedirect
 from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
@@ -74,13 +74,41 @@ def start_session(request, user):
         audit.note("sign in", str(user), model="core.User", object_id=user.pk)
 
 
+class Demo(Public):
+    """Signs in as a demo account with one press. Only with DEMO_MODE, and only for the invented people."""
+
+    def initial(self, request, *a, **k):
+        super().initial(request, *a, **k)
+        if not settings.DEMO_MODE:
+            raise Http404
+
+    @docs("auth_demo", "The people and the story of the demo. Only in demo mode")
+    def get(self, request):
+        from seed import story
+
+        return Response(story.told(request.user))
+
+    @docs("auth_demo_sign_in", "Sign in as one of the demo people. Only in demo mode", {"who": s.CharField()})
+    def post(self, request):
+        from seed.story import PEOPLE
+
+        who = str(request.data.get("who", ""))
+        u = User.objects.filter(username=f"demo.{who}", is_active=True).first() if who in PEOPLE else None
+        if not u:
+            raise Problem("There is no such person in the demo.", "who")
+        limit(f"demo:{client_ip(request)}", 300)
+        logout(request._request)
+        start_session(request, u)
+        return Response({"signed_in": True})
+
+
 class State(Public):
     @docs("auth_state", "Whether someone is signed in. Also sets the CSRF cookie")
     def get(self, request):
         get_token(request)
         u = request.user
         return Response({"signed_in": u.is_authenticated, "product": settings.PRODUCT_NAME, "sso": bool(settings.OIDC_ISSUER and settings.OIDC_CLIENT_ID), "push_key": settings.VAPID_PUBLIC_KEY,
-                         "practice": bool(getattr(request._request, "session", {}).get("practice_user")), "first": not u.is_authenticated and is_new(), "loading": bool(cache.get("demo-loading"))})
+                         "practice": bool(getattr(request._request, "session", {}).get("practice_user")), "first": not u.is_authenticated and is_new(), "loading": bool(cache.get("demo-loading")), "demo": settings.DEMO_MODE})
 
 
 def is_new():

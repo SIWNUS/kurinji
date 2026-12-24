@@ -40,5 +40,5 @@ function Inside() {
   return <Routes><Route element={<Shell />}>{pages.map(([path, el]) => <Route key={path} path={path} element={<Page>{el}</Page>} />)}</Route></Routes>;
 }
 const client = new QueryClient({ defaultOptions: { queries: { retry: (n, e: any) => n < 2 && (e?.status === 0 || e?.status >= 502), staleTime: 15_000, refetchOnWindowFocus: false, networkMode: "always" }, mutations: { networkMode: "always" } } });
-createRoot(document.getElementById("root")!).render(<StrictMode>{location.pathname === "/kiosk" && isKiosk() ? <Kiosk /> : <QueryClientProvider client={client}><BrowserRouter><AppProvider gate={(s, again) => <AuthRoutes sso={s.sso} again={again} fresh={s.first} loading={s.loading} />}><Inside /></AppProvider></BrowserRouter></QueryClientProvider>}</StrictMode>);
+createRoot(document.getElementById("root")!).render(<StrictMode>{location.pathname === "/kiosk" && isKiosk() ? <Kiosk /> : <QueryClientProvider client={client}><BrowserRouter><AppProvider gate={(s, again) => <AuthRoutes sso={s.sso} again={again} fresh={s.first} loading={s.loading} demo={s.demo} />}><Inside /></AppProvider></BrowserRouter></QueryClientProvider>}</StrictMode>);
 if ("serviceWorker" in navigator && import.meta.env.PROD) void navigator.serviceWorker.register("/sw.js");

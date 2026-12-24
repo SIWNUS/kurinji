@@ -25,6 +25,11 @@ fi
 trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
 (cd backend && exec python manage.py runserver "127.0.0.1:$API_PORT" --noreload) > "${TMPDIR:-/tmp}/hrms-e2e.log" 2>&1 &
 (cd frontend && exec node_modules/.bin/vite preview --host 127.0.0.1 --port "$WEB_PORT" --strictPort --bypass-lock) > /dev/null 2>&1 &
+# The same data once more in demo mode, where nobody types a password.
+export DEMO_URL="http://127.0.0.1:$((WEB_PORT + 1))"
+(cd backend && DEMO_MODE=1 CSRF_TRUSTED_ORIGINS="$DEMO_URL" SITE_URL="$DEMO_URL" exec python manage.py runserver "127.0.0.1:$((API_PORT + 1))" --noreload) > "${TMPDIR:-/tmp}/hrms-e2e-demo.log" 2>&1 &
+(cd frontend && API_URL="http://127.0.0.1:$((API_PORT + 1))" exec node_modules/.bin/vite preview --host 127.0.0.1 --port "$((WEB_PORT + 1))" --strictPort --bypass-lock) > /dev/null 2>&1 &
+for _ in $(seq 60); do curl -fs "$DEMO_URL/api/auth/state/" > /dev/null && break; sleep 0.5; done
 for _ in $(seq 60); do curl -fs "$E2E_URL/api/auth/state/" > /dev/null && break; sleep 0.5; done
 curl -fsS "$E2E_URL/api/auth/state/" > /dev/null || { echo "The test server did not start. See ${TMPDIR:-/tmp}/hrms-e2e.log"; exit 1; }
 export E2E_MAIL="${TMPDIR:-/tmp}/hrms-e2e.log"

@@ -95,8 +95,8 @@ function Candidate({ d }: { d: Row }) {
 }
 /** First steps for a role. It goes away when everything is done or it is closed. */
 function Setup() {
-  const { role } = useApp(), q = useGet<Row[]>(`setup-tasks/?role=${role.key}`), { run } = useRun(), nav = useNavigate(), [hide, setHide] = useState(sessionStorage.getItem(`setup-${role.key}`) === "1"), list = q.data ?? [], done = list.filter((x) => x.done).length;
-  if (hide || !list.length || done === list.length) return null;
+  const { role, state } = useApp(), q = useGet<Row[]>(`setup-tasks/?role=${role.key}`), { run } = useRun(), nav = useNavigate(), [hide, setHide] = useState(sessionStorage.getItem(`setup-${role.key}`) === "1"), list = q.data ?? [], done = list.filter((x) => x.done).length;
+  if (state.demo || hide || !list.length || done === list.length) return null;
   return <details className="start" data-help="setup"><summary className="small">Getting started: {done} of {list.length} done</summary><ul className="list" style={{ marginTop: 10 }}>{list.map((x) => <li key={x.key}><label className="tick"><input type="checkbox" checked={x.done} onChange={() => void run(() => api("setup-tasks/", { key: x.key, done: !x.done }), { ok: null })} /><span style={{ textDecoration: x.done ? "line-through" : "" }}>{x.label}</span></label><span className="grow" /><Button size="sm" onClick={() => nav(x.url)}>Open</Button></li>)}</ul><Button size="sm" kind="plain" onClick={() => { sessionStorage.setItem(`setup-${role.key}`, "1"); setHide(true); }}>Hide until I sign in again</Button></details>;
 }
 const HOMES: Record<string, (p: { d: Row; pick: (id: string) => void }) => ReactNode> = { employee: Employee, manager: Manager, recruiter: Recruiter, hr_exec: Hr, payroll: Payroll, hr_head: HrHead, management: Management, site_supervisor: Site, sysadmin: Admin, candidate: Candidate };

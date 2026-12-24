@@ -552,6 +552,9 @@
 + AI | A person decides | AI never hires, rejects, rates, pays or ends employment | audit | A:hidden_instructions
 + AI | Monthly limits and usage by feature | Stops at the limit | /ai-settings,ai-usage | A:monthly_limit
 + Guidance | First tour, checklist, help panel and Show me | Points at real controls | / | E:every screen has help
++ Guidance | Demo mode | One press opens the product as any invented person; off unless the server is started for a demo | / | D:one_press
++ Guidance | Guided demo | A story of twelve screens with what to say and do | / | D:every_step
++ Guidance | Living demo data | The day fills up while the demo runs, and missed days are added | / | D:day_fills_up
 + Guidance | Practice mode | Separate database with invented people | / | U:practice
 + Guidance | Guides edited without code | Changes appear at once | guides | L:help_guides
 + Security | Access checked on the server for every role and endpoint | Lists, single records, changed IDs, exports, search and files | /permissions | S:

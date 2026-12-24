@@ -10,7 +10,7 @@ from django.db import models
 from core import access, menus
 from core.fields import EncryptedField
 from core.resources import REGISTRY
-from seed import guides, rules, system
+from seed import guides, rules, story, system
 
 OUR = [a for a in apps.get_app_configs() if a.path.startswith(str(settings.BASE_DIR))]
 MADE = "<!-- Made by `python manage.py make_docs`. Change the code, not this file. -->\n\n"
@@ -48,6 +48,7 @@ class Command(BaseCommand):
         self.approvals()
         self.user_guides()
         self.rules()
+        self.demo()
         self.stdout.write("Written.")
 
     def save(self, name, text):
@@ -134,6 +135,13 @@ class Command(BaseCommand):
                 ["Payroll run", f"{WHO['payroll'][0]} or {WHO['hr_head'][0]}", f"{WHO['payroll'][0]} or {WHO['hr_head'][0]}", "Never the person who prepared it"],
                 ["Final settlement", f"{WHO['payroll'][0]} or {WHO['hr_head'][0]}", f"{WHO['payroll'][0]} or {WHO['hr_head'][0]}", "Never the person who prepared it"],
                 ["Appraisal", "Manager", WHO["hr_head"][0], "After the reviews and calibration"]])]))
+
+    def demo(self):
+        """The part of docs/DEMO.md between the two marks. The rest of that file is written by hand."""
+        path, a, b = self.root / "DEMO.md", "<!-- story -->\n", "<!-- end -->"
+        text = path.read_text()
+        rows = [(i, WHO[story.PEOPLE[who][0]][0], f"**{title}.** {say}", do) for i, (who, title, say, do, *_) in enumerate(story.STEPS, 1)]
+        path.write_text(text[:text.index(a) + len(a)] + table(["", "You are", "Say", "Do"], rows) + text[text.index(b):])
 
     def user_guides(self):
         index = []

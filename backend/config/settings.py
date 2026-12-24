@@ -18,6 +18,7 @@ def flag(name, default=False):
 
 
 DEBUG = flag("DEBUG", False)
+DEMO_MODE = flag("DEMO_MODE")  # anyone who opens the website can sign in as any demo account. Never on a server with real people
 SECRET_KEY = env("SECRET_KEY", "")
 if not SECRET_KEY:
     if not DEBUG:

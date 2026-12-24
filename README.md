@@ -4,6 +4,21 @@ One system for people, time, pay, hiring, growth and exits, made for an Indian g
 
 Django, PostgreSQL and Celery on the server; React and TypeScript in the browser, installable on a phone.
 
+![The HR Command Centre, with the guided demo open](docs/images/command-centre.png)
+
+## See it in ten minutes
+
+```
+docker compose --env-file demo.env up --build
+```
+
+Open <http://localhost:8080> and press **Start the guided demo**. Nobody types a password: it signs you in as an employee, a manager, payroll and six others in turn, says what to show, and opens the right screen. The company and its 300 people are invented. [How to give the demo](docs/DEMO.md).
+
+| | |
+|---|---|
+| ![Attendance register of a team](docs/images/team.png) | ![Payslip that explains each amount](docs/images/payslip.png) |
+| ![Payroll run with its steps](docs/images/payroll.png) | ![Hiring board](docs/images/hiring.png) |
+
 ## Start it
 
 You need Docker with Compose.
@@ -57,6 +72,7 @@ With `DEBUG=1` and no Redis, background work runs at once, and mail is printed i
 | [Architecture](docs/ARCHITECTURE.md) and [data dictionary](docs/DATA_DICTIONARY.md) | Developers |
 | [Approval matrix](docs/APPROVAL_MATRIX.md) | HR, approvers, auditors |
 | [Permission matrix](docs/PERMISSION_MATRIX.md) | Administrators, auditors |
+| [Demo](docs/DEMO.md) | Whoever shows the product |
 | [Deployment](docs/DEPLOYMENT.md) | Whoever runs the server |
 | [Admin guide](docs/ADMIN_GUIDE.md), [user guides](docs/user-guides/README.md) | Users |
 | [Excel migration](docs/EXCEL_MIGRATION.md) | Moving from spreadsheets |

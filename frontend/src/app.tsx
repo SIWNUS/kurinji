@@ -9,7 +9,7 @@ export type Me = {
   id: number; name: string; username: string; email: string; language: string; mfa: boolean; must_change_password: boolean; preferences: Row;
   employee: Row | null; candidate: number | null; roles: RoleInfo[]; can: Record<string, string[]>; resources: Record<string, { label: string; plural: string; module: string; nav: boolean }>;
 };
-type State = { signed_in: boolean; product: string; sso: boolean; push_key: string; practice: boolean; first: boolean; loading: boolean };
+type State = { signed_in: boolean; product: string; sso: boolean; push_key: string; practice: boolean; first: boolean; loading: boolean; demo: boolean };
 type Ctx = { me: Me; state: State; role: RoleInfo; setRole: (key: string) => void; can: (key: string, action?: string) => boolean; reload: () => void };
 const C = createContext<Ctx | null>(null);
 export const useApp = () => useContext(C)!;

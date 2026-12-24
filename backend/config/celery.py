@@ -12,3 +12,5 @@ app.conf.beat_schedule = {
     "hourly": {"task": "core.tasks.hourly", "schedule": crontab(minute=5)},
     "retries": {"task": "core.tasks.retry_connectors", "schedule": 300.0},
 }
+if os.environ.get("DEMO_MODE") == "1":
+    app.conf.beat_schedule["demo"] = {"task": "core.tasks.keep_demo_alive", "schedule": 600.0}

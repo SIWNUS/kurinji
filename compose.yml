@@ -18,6 +18,7 @@ x-backend: &backend
     TRUSTED_PROXY_COUNT: "1"
     DEMO_DATA: ${DEMO_DATA:-0}
     DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    DEMO_MODE: ${DEMO_MODE:-0}
   volumes: [files:/data/files]
   depends_on:
     setup: { condition: service_completed_successfully }

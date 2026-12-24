@@ -9,6 +9,9 @@ All 32 modules, shared services, AI, careers site, connectors, shared phone, gat
 - The code is public at <https://github.com/SIWNUS/kurinji>. All rights are reserved, see `LICENSE`.
 - Items in `NEEDS_FROM_OWNER.md`, above all the check by a payroll professional.
 
+## Demo
+Built in: one command, one-press sign-in, a guided story and data that stays up to date. See `DEMO.md`. The story is `backend/seed/story.py`.
+
 ## Run
 `docker compose up --build`, then <http://localhost:8080>. See the README for development and tests.
 

@@ -75,6 +75,15 @@ def reset_practice():
 
 
 @shared_task
+def keep_demo_alive():
+    from django.conf import settings
+
+    from seed.live import keep_alive
+
+    return keep_alive() if settings.DEMO_MODE else 0
+
+
+@shared_task
 def load_demo(password):
     """Runs as a program of its own, because it uses several processes and a worker may not start any."""
     import os
