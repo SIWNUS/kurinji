@@ -70,3 +70,7 @@ The API reference is made from the code: `/api/docs/` when signed in, or `python
 ## Before real use
 
 Every statutory value still needs a payroll professional. Until each one has a name under “verified by”, payroll runs show a warning. All companies and people in the demo data are invented.
+
+## Licence
+
+All rights reserved. The code can be read here, but using it needs written permission. See [LICENSE](LICENSE). The models and packages by others keep their own licences.

@@ -1,0 +1,14 @@
+Copyright (c) 2026 SIWNUS. All rights reserved.
+
+This code is published so that it can be read. No permission is given to use,
+copy, change, distribute, sell or run it, or any part of it, without written
+permission from the copyright holder. GitHub's Terms of Service give other
+GitHub users the right to view and fork a public repository on GitHub, and
+nothing more.
+
+The software is provided as it is, without warranty of any kind.
+
+Work by others keeps its own licence and is not covered by the above. This
+includes the two models in backend/models_onnx (Apache License 2.0, see
+backend/models_onnx/LICENSE) and the packages and fonts that are installed
+from backend/requirements.txt and frontend/package.json.

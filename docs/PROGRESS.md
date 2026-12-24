@@ -6,7 +6,7 @@ Read this and `FEATURES.csv` first when continuing.
 All 32 modules, shared services, AI, careers site, connectors, shared phone, gate cameras (RTSP), demo data, containers, backup and restore, CI and documents. Every row of `FEATURES.csv` is done with a passing test, or finished and waiting for an outside account.
 
 ## Open
-- The code is public at <https://github.com/SIWNUS/kurinji>. The owner has not chosen a licence yet.
+- The code is public at <https://github.com/SIWNUS/kurinji>. All rights are reserved, see `LICENSE`.
 - Items in `NEEDS_FROM_OWNER.md`, above all the check by a payroll professional.
 
 ## Run
