@@ -27,7 +27,7 @@ The card at the bottom right shows the same words. “Next” changes the person
 <!-- story -->
 |  | You are | Say | Do |
 |---|---|---|---|
-| 1 | Employee | **The day starts with one tap.** Every worker has the same first screen: am I in, how much leave do I have, when am I paid. It works on any phone, and a punch made without a network is sent later. | Press “Punch in”. |
+| 1 | Employee | **The day starts with one tap.** Every worker has the same first screen: am I in, how much leave do I have, when am I paid, what does my insurance cover. It works on any phone, and a punch made without a network is sent later. | Press “Punch in”. |
 | 2 | Employee | **Leave without a form.** The balance is shown before asking. Holidays and weekly offs are not counted, and the request goes to the right person by itself. | Press “Apply for leave”, choose a day next week, and send it. |
 | 3 | Manager | **The manager sees the same day.** This is the paper attendance register everybody knows, but live. Whoever is not in yet is easy to spot. | Point at the last column. The person who punched a minute ago is in it. |
 | 4 | Manager | **A decision with the facts beside it.** Leave, claims, overtime and corrections wait in one list. Each request shows its balance and history, so nobody has to call HR. | Open the leave request you just sent and approve it. |
@@ -37,8 +37,9 @@ The card at the bottom right shows the same words. “Next” changes the person
 | 8 | Payroll and finance | **Pay, step by step.** The run collects attendance, leave and loans by itself, compares with last month and lists what looks wrong. Whoever prepares a run cannot approve it. | Open “Changes since last run”. |
 | 9 | Employee | **A payslip that explains itself.** Most questions to HR are about pay. Here each amount says how it was worked out. | Press “Basic pay”. |
 | 10 | HR head | **The whole group on one page.** People at work today, positions to fill, and work that is late, across three companies. Each number opens the records behind it. | Press any number under “Work waiting”. |
-| 11 | Management | **Totals for the board, not people.** Management sees headcount, cost, attrition and attendance as totals. This role cannot open anybody else's record, pay or leave: the server refuses, not only the screen. | Press “Show table” on a chart to see the numbers behind it. |
-| 12 | System admin | **Who can do what.** One table decides what each role sees, in screens, exports, search and the assistant. The administrator runs the system and still cannot see anybody's pay. | Choose “Manager” to see what managers can do. |
+| 11 | Department head | **One department, wherever it works.** The head of Production sees every production worker at every site, against the positions that were approved. People of other departments, and pay, are not here. | Point at “By site”. |
+| 12 | CEO and COO | **Totals for the top, not people.** The CEO sees the companies side by side: people, attendance, people who left, cost. The management of one company gets the same for its own company only. This role cannot open anybody else's record, pay or leave: the server refuses, not only the screen. | Read one row of the table from left to right. |
+| 13 | System admin | **Who can do what.** One table decides what each role sees, in screens, exports, search and the assistant. The administrator runs the system and still cannot see anybody's pay. | Choose “Manager” to see what managers can do. |
 <!-- end -->
 
 ## Questions you may get

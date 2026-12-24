@@ -16,6 +16,7 @@ from django.db.models import Q
 from .access import Access
 from .errors import Problem
 from .fields import EncryptedField, mask
+from .resources_roles import registered
 
 REGISTRY: dict[str, "Resource"] = {}
 BY_MODEL: dict[type, "Resource"] = {}
@@ -114,6 +115,7 @@ class Resource:
     emp_path: str | None = None  # "" for Employee itself, "employee" for most
     company_path = ""
     site_path = ""
+    department_path = ""  # for records about a department and not about one person
     shared_when_blank = False
     own_path = ""  # owner given as a user, for example "user"
     candidate_path = ""
@@ -314,6 +316,7 @@ def register(cls):
     r = cls()
     if r.key in REGISTRY:
         raise RuntimeError(f"Duplicate resource {r.key}")
+    r.grants = registered(r.key, r.grants)
     REGISTRY[r.key] = r
     BY_MODEL.setdefault(r.model, r)
     return cls

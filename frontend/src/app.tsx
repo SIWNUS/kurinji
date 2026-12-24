@@ -4,7 +4,8 @@ import { api, type Row, useGet } from "./api";
 import { Loading, Problem } from "./ui";
 
 export type MenuItem = { label: string; url: string; icon: string };
-export type RoleInfo = { key: string; name: string; menu: { section: string; items: MenuItem[] }[] };
+export type MenuSection = { section: string; icon: string; groups: { name: string; items: MenuItem[] }[] };
+export type RoleInfo = { key: string; name: string; menu: MenuSection[]; quick: MenuItem[] };
 export type Me = {
   id: number; name: string; username: string; email: string; language: string; mfa: boolean; must_change_password: boolean; preferences: Row;
   employee: Row | null; candidate: number | null; roles: RoleInfo[]; can: Record<string, string[]>; resources: Record<string, { label: string; plural: string; module: string; nav: boolean }>;

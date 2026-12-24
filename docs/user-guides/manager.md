@@ -14,9 +14,9 @@ The same help is on every screen under the question mark, where “Show me” po
 - Choose who approves while you are away
 - Set goals with your team
 
-## My team
+## Overview: Today
 
-### Team today
+### My team
 
 See who is in, what waits for your decision, and how the team's goals are going.
 
@@ -42,14 +42,81 @@ Every request that waits for your decision, whatever its kind.
 - “Send back” lets the person correct the request. “Reject” ends it.
 - Requests with a number to fill in, such as an approved amount, must be decided one at a time.
 
-### Team calendar
+### Tasks
 
-Approved and waiting leave of your people.
+Checklist work given to you, such as joining and clearance steps.
 
-1. Press a day to see everyone who is away.
-2. Check this before you approve more leave.
+1. Open a task to read what is needed.
+2. Mark it done, or skip it with a reason.
 
-### Team members
+**Good to know**
+
+- A clearance task stops a final settlement until it is done.
+
+## Overview: Numbers
+
+### Dashboards
+
+Charts and numbers by subject.
+
+1. Choose a dashboard, then a company, site or month.
+2. Press “Show table” for the exact numbers.
+3. Press a number to open the records behind it.
+
+**Good to know**
+
+- Small groups are shown as “Other”, so that nobody can be recognised.
+
+### Reports
+
+Ready reports, and your own.
+
+1. Open a report, or build one from any kind of record you have access to.
+2. Add filters, groups and totals.
+3. Save it, download it, or send it by email on a schedule.
+
+**Good to know**
+
+- Someone else who opens your report sees only their own records, so totals can differ.
+
+### Data checks
+
+Records that differ from what is usual.
+
+1. Open each line and decide whether it is right.
+2. Correct it in the record itself.
+
+**Good to know**
+
+- A mark here is not proof of a mistake or of misconduct.
+
+## Talent acquisition: Manpower planning
+
+### Requisitions
+
+Lists manpower requisitions you have access to. Press a row to open it.
+
+## Talent acquisition: Jobs and sources
+
+### Job descriptions
+
+Lists job descriptions you have access to. Press a row to open it.
+
+## Talent acquisition: Joining and onboarding
+
+### Onboarding
+
+Lists checklists you have access to. Press a row to open it.
+
+## Talent acquisition: Probation and appointment
+
+### Probation reviews
+
+Lists probation reviews you have access to. Press a row to open it.
+
+## People: Staff records
+
+### Employees
 
 One record for each person.
 
@@ -72,74 +139,11 @@ Who reports to whom.
 
 - A person without a manager appears at the top. Fix it with a movement.
 
-## Time
+## People: Contracts and job changes
 
-### Team attendance
+### Contracts
 
-Lists attendance you have access to. Press a row to open it.
-
-### Roster
-
-Who works which shift on which day.
-
-1. Press a cell to change one day for one person.
-2. Use a rotation plan for shifts that repeat.
-3. Look for night shifts, which are shaded.
-
-**Good to know**
-
-- A change after the day is frozen for payroll is not possible. Use a correction.
-
-### Leave requests
-
-Lists leave requests you have access to. Press a row to open it.
-
-### Overtime
-
-Lists overtime you have access to. Press a row to open it.
-
-## Performance
-
-### Team goals
-
-Lists goals you have access to. Press a row to open it.
-
-### Appraisals
-
-Lists appraisals you have access to. Press a row to open it.
-
-### Probation reviews
-
-Lists probation reviews you have access to. Press a row to open it.
-
-### Improvement plans
-
-Lists improvement plans you have access to. Press a row to open it.
-
-### Training
-
-Lists training enrolments you have access to. Press a row to open it.
-
-### Skill matrix
-
-Skills people have against what their job needs.
-
-1. Choose a site or department.
-2. A red mark is a gap. Open the person to plan training.
-
-**Good to know**
-
-- A level counts as proven only after it is verified.
-
-### Nominate for an award
-
-Lists awards and nominations you have access to. Press a row to open it.
-
-## Staffing
-
-### Ask for a new position
-
-Lists manpower requisitions you have access to. Press a row to open it.
+Lists contracts you have access to. Press a row to open it.
 
 ### Movements
 
@@ -153,6 +157,24 @@ Transfers, promotions and changes of manager, each from a date.
 
 - Use a separate salary revision if the pay changes as well.
 
+### Job history
+
+Lists job history you have access to. Press a row to open it.
+
+## People: Documents and letters
+
+### Filled forms
+
+Lists form answers you have access to. Press a row to open it.
+
+## People: Assets
+
+### Given to people
+
+Lists asset allocations you have access to. Press a row to open it.
+
+## People: Leaving
+
 ### Exits
 
 From notice to final settlement and letters.
@@ -165,14 +187,128 @@ From notice to final settlement and letters.
 
 - Sign-in ends after the last working day even if clearance is not finished.
 
-### Reports
+### Exit clearance
 
-Ready reports, and your own.
+Lists checklists you have access to. Press a row to open it.
 
-1. Open a report, or build one from any kind of record you have access to.
-2. Add filters, groups and totals.
-3. Save it, download it, or send it by email on a schedule.
+## Time and attendance: Attendance
+
+### Attendance
+
+Lists attendance you have access to. Press a row to open it.
+
+### Corrections
+
+Lists attendance corrections you have access to. Press a row to open it.
+
+### On duty, home, gate pass
+
+Lists on duty, work from home and gate pass you have access to. Press a row to open it.
+
+### Punches
+
+Lists punches you have access to. Press a row to open it.
+
+## Time and attendance: Shifts and roster
+
+### Roster
+
+Who works which shift on which day.
+
+1. Press a cell to change one day for one person.
+2. Use a rotation plan for shifts that repeat.
+3. Look for night shifts, which are shaded.
 
 **Good to know**
 
-- Someone else who opens your report sees only their own records, so totals can differ.
+- A change after the day is frozen for payroll is not possible. Use a correction.
+
+### Overtime
+
+Lists overtime you have access to. Press a row to open it.
+
+### Shift changes
+
+Lists shift changes and swaps you have access to. Press a row to open it.
+
+## Time and attendance: Leave
+
+### Leave requests
+
+Lists leave requests you have access to. Press a row to open it.
+
+### Team calendar
+
+Approved and waiting leave of your people.
+
+1. Press a day to see everyone who is away.
+2. Check this before you approve more leave.
+
+### Leave balances
+
+Lists leave ledger you have access to. Press a row to open it.
+
+### Leave paid out
+
+Lists leave encashments you have access to. Press a row to open it.
+
+## Pay and compliance: Claims and loans
+
+### Claims
+
+Lists claims you have access to. Press a row to open it.
+
+### Travel
+
+Lists travel requests you have access to. Press a row to open it.
+
+## Performance and growth: Goals and reviews
+
+### Goals
+
+Lists goals you have access to. Press a row to open it.
+
+### Appraisals
+
+Lists appraisals you have access to. Press a row to open it.
+
+### Improvement plans
+
+Lists improvement plans you have access to. Press a row to open it.
+
+## Performance and growth: Learning
+
+### Training
+
+Lists training enrolments you have access to. Press a row to open it.
+
+### Sessions
+
+Lists training sessions you have access to. Press a row to open it.
+
+## Performance and growth: Skills
+
+### Skill matrix
+
+Skills people have against what their job needs.
+
+1. Choose a site or department.
+2. A red mark is a gap. Open the person to plan training.
+
+**Good to know**
+
+- A level counts as proven only after it is verified.
+
+### Certificates
+
+Lists certifications you have access to. Press a row to open it.
+
+## Performance and growth: Careers and awards
+
+### Development plans
+
+Lists development plans you have access to. Press a row to open it.
+
+### Awards
+
+Lists awards and nominations you have access to. Press a row to open it.

@@ -15,7 +15,7 @@ The same help is on every screen under the question mark, where “Show me” po
 - Import or add employees
 - Look at the helpdesk queue
 
-## Today
+## Overview: Today
 
 ### HR operations
 
@@ -53,6 +53,8 @@ Checklist work given to you, such as joining and clearance steps.
 
 - A clearance task stops a final settlement until it is done.
 
+## Overview: Numbers
+
 ### Dashboards
 
 Charts and numbers by subject.
@@ -65,9 +67,140 @@ Charts and numbers by subject.
 
 - Small groups are shown as “Other”, so that nobody can be recognised.
 
-## People
+### Reports
 
-### Employees
+Ready reports, and your own.
+
+1. Open a report, or build one from any kind of record you have access to.
+2. Add filters, groups and totals.
+3. Save it, download it, or send it by email on a schedule.
+
+**Good to know**
+
+- Someone else who opens your report sees only their own records, so totals can differ.
+
+### Data checks
+
+Records that differ from what is usual.
+
+1. Open each line and decide whether it is right.
+2. Correct it in the record itself.
+
+**Good to know**
+
+- A mark here is not proof of a mistake or of misconduct.
+
+## Talent acquisition: Manpower planning
+
+### Manpower plan
+
+Lists manpower plan you have access to. Press a row to open it.
+
+### Positions
+
+Lists positions you have access to. Press a row to open it.
+
+### Requisitions
+
+Lists manpower requisitions you have access to. Press a row to open it.
+
+## Talent acquisition: Jobs and sources
+
+### Job descriptions
+
+Lists job descriptions you have access to. Press a row to open it.
+
+### Jobs
+
+Lists jobs you have access to. Press a row to open it.
+
+### Agencies
+
+Lists agencies you have access to. Press a row to open it.
+
+### Talent pool
+
+Lists candidates you have access to. Press a row to open it.
+
+### Hiring costs
+
+Lists recruitment costs you have access to. Press a row to open it.
+
+## Talent acquisition: Candidates
+
+### Pipeline
+
+Candidates by stage.
+
+1. Drag a card, or use “Move to”.
+2. The coloured number is the resume check. Choose “Best score first” or “Turn down” above the board.
+3. Tick two or more candidates to compare them.
+4. Open a card to add an interview, scorecard or offer.
+
+**Good to know**
+
+- “Selected” needs a completed interview.
+- The resume check advises. Nobody is rejected until a person does it.
+- Moving to offered, hired or rejected needs details, so it is done on the candidate's page.
+
+### Candidates
+
+Lists candidates you have access to. Press a row to open it.
+
+### Compare candidates
+
+The same facts side by side.
+
+1. Choose a job to see its shortlisted people.
+2. Read what interviewers wrote before the scores.
+
+**Good to know**
+
+- Compare with the written requirements, not with each other's background.
+
+### Paused candidates
+
+Lists paused candidates you have access to. Press a row to open it.
+
+## Talent acquisition: Exams and interviews
+
+### Exams
+
+Lists exams you have access to. Press a row to open it.
+
+### Exam results
+
+Lists online exams you have access to. Press a row to open it.
+
+### Interviews
+
+Lists interviews you have access to. Press a row to open it.
+
+### Scorecards
+
+Lists scorecards you have access to. Press a row to open it.
+
+### Hand-recorded tests
+
+Lists technical assessments you have access to. Press a row to open it.
+
+## Talent acquisition: Checks and offers
+
+### Candidate documents
+
+Lists candidate documents you have access to. Press a row to open it.
+
+### Background checks
+
+Lists background checks you have access to. Press a row to open it.
+
+### Offers
+
+Lists offers you have access to. Press a row to open it.
+
+## Talent acquisition: Joining and onboarding
+
+### People about to join
 
 One record for each person.
 
@@ -78,6 +211,30 @@ One record for each person.
 **Good to know**
 
 - Adding a returning person as new loses the link to their history.
+
+### Before the first day
+
+Lists checklists you have access to. Press a row to open it.
+
+### Onboarding
+
+Lists checklists you have access to. Press a row to open it.
+
+## Talent acquisition: Probation and appointment
+
+### Probation and appointment letters
+
+Lists letters you have access to. Press a row to open it.
+
+### Probation reviews
+
+Lists probation reviews you have access to. Press a row to open it.
+
+## People: Staff records
+
+### Employees
+
+See “Employees” above.
 
 ### Org chart
 
@@ -90,13 +247,11 @@ Who reports to whom.
 
 - A person without a manager appears at the top. Fix it with a movement.
 
-### Onboarding
+### Record corrections
 
-Lists checklists you have access to. Press a row to open it.
+Lists profile corrections you have access to. Press a row to open it.
 
-### Probation
-
-Lists probation reviews you have access to. Press a row to open it.
+## People: Contracts and job changes
 
 ### Contracts
 
@@ -114,17 +269,56 @@ Transfers, promotions and changes of manager, each from a date.
 
 - Use a separate salary revision if the pay changes as well.
 
+### Job history
+
+Lists job history you have access to. Press a row to open it.
+
+## People: Documents and letters
+
 ### Documents
 
 Lists employee documents you have access to. Press a row to open it.
 
-### Letters
+### All letters
 
 Lists letters you have access to. Press a row to open it.
+
+### HR forms
+
+Forms that HR has made, for example for a uniform.
+
+1. Choose a form and fill it in.
+2. Follow the answer in the list below.
+
+### Filled forms
+
+Lists form answers you have access to. Press a row to open it.
+
+## People: Assets
 
 ### Assets
 
 Lists assets you have access to. Press a row to open it.
+
+### Given to people
+
+Lists asset allocations you have access to. Press a row to open it.
+
+## People: Insurance and benefits
+
+### Benefit schemes
+
+Lists benefit schemes you have access to. Press a row to open it.
+
+### Who is covered
+
+Lists benefit enrolments you have access to. Press a row to open it.
+
+### Medical claims
+
+Lists medical claims you have access to. Press a row to open it.
+
+## People: Leaving
 
 ### Exits
 
@@ -137,6 +331,10 @@ From notice to final settlement and letters.
 **Good to know**
 
 - Sign-in ends after the last working day even if clearance is not finished.
+
+### Exit clearance
+
+Lists checklists you have access to. Press a row to open it.
 
 ### Final settlements
 
@@ -153,7 +351,7 @@ What is paid and recovered when a person leaves.
 
 Lists former employees you have access to. Press a row to open it.
 
-## Time and leave
+## Time and attendance: Attendance
 
 ### Attendance
 
@@ -162,6 +360,27 @@ Lists attendance you have access to. Press a row to open it.
 ### Corrections
 
 Lists attendance corrections you have access to. Press a row to open it.
+
+### On duty, home, gate pass
+
+Lists on duty, work from home and gate pass you have access to. Press a row to open it.
+
+### Punches
+
+Lists punches you have access to. Press a row to open it.
+
+### Freeze attendance
+
+Closes a pay period so that payroll uses fixed days.
+
+1. Clear the exceptions first.
+2. Freeze the period, then calculate payroll.
+
+**Good to know**
+
+- A correction after this becomes an arrear in the next run.
+
+## Time and attendance: Shifts and roster
 
 ### Roster
 
@@ -175,30 +394,63 @@ Who works which shift on which day.
 
 - A change after the day is frozen for payroll is not possible. Use a correction.
 
+### Overtime
+
+Lists overtime you have access to. Press a row to open it.
+
+### Shift changes
+
+Lists shift changes and swaps you have access to. Press a row to open it.
+
+### Usual shifts
+
+Lists shift assignments you have access to. Press a row to open it.
+
+### Rotation
+
+Lists rotation plans you have access to. Press a row to open it.
+
+### Shifts
+
+Lists shifts you have access to. Press a row to open it.
+
+## Time and attendance: Leave
+
 ### Leave requests
 
 Lists leave requests you have access to. Press a row to open it.
+
+### Team calendar
+
+Approved and waiting leave of your people.
+
+1. Press a day to see everyone who is away.
+2. Check this before you approve more leave.
 
 ### Leave balances
 
 Lists leave ledger you have access to. Press a row to open it.
 
-### Overtime
+### Leave paid out
 
-Lists overtime you have access to. Press a row to open it.
+Lists leave encashments you have access to. Press a row to open it.
 
-### Freeze attendance
+## Time and attendance: Gate and devices
 
-Closes a pay period so that payroll uses fixed days.
+### Shared phone
 
-1. Clear the exceptions first.
-2. Freeze the period, then calculate payroll.
+Turn this phone into the attendance phone of one site.
+
+1. Choose the site and start.
+2. Register each worker's face after they agree.
+3. Workers press In or Out, then turn their head to the side the phone shows. Without a connection, punches are kept and sent later.
 
 **Good to know**
 
-- A correction after this becomes an arrear in the next run.
+- You are signed out of your own account, so that nobody can open it from this phone.
+- The head turn stops people from holding up a photograph. If it is not seen twice, the punch goes to Uncertain matches.
 
-### Shared phones
+### Registered phones
 
 Lists shared phones you have access to. Press a row to open it.
 
@@ -228,94 +480,84 @@ Punches where the phone or a camera was not sure who it was.
 
 - Decide the same day, while people remember.
 
-## Contract workers
+### Registered faces
 
-### Contractors
+Lists face registrations you have access to. Press a row to open it.
 
-Lists contractors you have access to. Press a row to open it.
+## Time and attendance: Rules
 
-### Work orders
+### Attendance rules
 
-Lists work orders you have access to. Press a row to open it.
+Lists attendance policies you have access to. Press a row to open it.
 
-### Deployments
+### Leave types
 
-Lists worker deployments you have access to. Press a row to open it.
+Lists leave types you have access to. Press a row to open it.
 
-### Contractor bills
+### Leave policies
 
-Lists contractor wage statements you have access to. Press a row to open it.
+How each kind of leave is earned, counted and carried forward.
 
-### Contractor documents
-
-Lists contractor documents you have access to. Press a row to open it.
-
-## Staffing
-
-### Manpower plan
-
-Lists manpower plan you have access to. Press a row to open it.
-
-### Requisitions
-
-Lists manpower requisitions you have access to. Press a row to open it.
-
-### Jobs
-
-Lists jobs you have access to. Press a row to open it.
-
-### Pipeline
-
-Candidates by stage.
-
-1. Drag a card, or use “Move to”.
-2. The coloured number is the resume check. Choose “Best score first” or “Turn down” above the board.
-3. Tick two or more candidates to compare them.
-4. Open a card to add an interview, scorecard or offer.
+1. Choose who the rule covers: company, state, site or category.
+2. Set the yearly days, waiting time, sandwich rule, carry-forward and expiry.
 
 **Good to know**
 
-- “Selected” needs a completed interview.
-- The resume check advises. Nobody is rejected until a person does it.
-- Moving to offered, hired or rejected needs details, so it is done on the candidate's page.
+- The most specific rule wins: a site rule beats a company rule.
 
-### Interviews
+### Holidays
 
-Lists interviews you have access to. Press a row to open it.
+Lists holidays you have access to. Press a row to open it.
 
-### Exams
+## Pay and compliance: Claims and loans
 
-Lists exams you have access to. Press a row to open it.
+### Claims
 
-### Offers
+Lists claims you have access to. Press a row to open it.
 
-Lists offers you have access to. Press a row to open it.
+### Travel
 
-### Paused candidates
+Lists travel requests you have access to. Press a row to open it.
 
-Lists paused candidates you have access to. Press a row to open it.
+## Pay and compliance: Tax and compliance
 
-## Growth
+### Compliance calendar
 
-### Review cycles
+Lists compliance calendar you have access to. Press a row to open it.
 
-Lists review cycles you have access to. Press a row to open it.
-
-### Appraisals
-
-Lists appraisals you have access to. Press a row to open it.
+## Performance and growth: Goals and reviews
 
 ### Goals
 
 Lists goals you have access to. Press a row to open it.
 
-### Courses
+### Appraisals
 
-Lists courses you have access to. Press a row to open it.
+Lists appraisals you have access to. Press a row to open it.
+
+### Improvement plans
+
+Lists improvement plans you have access to. Press a row to open it.
+
+### Review cycles
+
+Lists review cycles you have access to. Press a row to open it.
+
+## Performance and growth: Learning
 
 ### Training
 
 Lists training enrolments you have access to. Press a row to open it.
+
+### Sessions
+
+Lists training sessions you have access to. Press a row to open it.
+
+### Courses
+
+Lists courses you have access to. Press a row to open it.
+
+## Performance and growth: Skills
 
 ### Skill matrix
 
@@ -327,6 +569,16 @@ Skills people have against what their job needs.
 **Good to know**
 
 - A level counts as proven only after it is verified.
+
+### Certificates
+
+Lists certifications you have access to. Press a row to open it.
+
+## Performance and growth: Careers and awards
+
+### Development plans
+
+Lists development plans you have access to. Press a row to open it.
 
 ### Succession
 
@@ -340,9 +592,33 @@ Lists talent reviews you have access to. Press a row to open it.
 
 Lists awards and nominations you have access to. Press a row to open it.
 
-## Communication
+## Contract workers: Contractors
 
-### Helpdesk
+### Contractors
+
+Lists contractors you have access to. Press a row to open it.
+
+### Work orders
+
+Lists work orders you have access to. Press a row to open it.
+
+### Contractor documents
+
+Lists contractor documents you have access to. Press a row to open it.
+
+## Contract workers: Workers and bills
+
+### Workers at sites
+
+Lists worker deployments you have access to. Press a row to open it.
+
+### Contractor bills
+
+Lists contractor wage statements you have access to. Press a row to open it.
+
+## Help and communication: Helpdesk
+
+### Requests from people
 
 Questions and requests to HR.
 
@@ -354,12 +630,22 @@ Questions and requests to HR.
 
 - Use a confidential case, not the helpdesk, for harassment or a complaint about a person.
 
+### Help articles
+
+Lists hr knowledge base you have access to. Press a row to open it.
+
+## Help and communication: News and opinions
+
 ### Announcements
 
 News and circulars for your company and site.
 
 1. Open an item to read it.
 2. Confirm it if it asks you to.
+
+### Events
+
+Lists events you have access to. Press a row to open it.
 
 ### Surveys
 
@@ -376,9 +662,7 @@ Share what you think. Anonymous surveys never store your name.
 
 Lists suggestions you have access to. Press a row to open it.
 
-### Events
-
-Lists events you have access to. Press a row to open it.
+## Help and communication: Policies
 
 ### Policies
 
@@ -392,24 +676,13 @@ The rules that apply to you.
 
 - A new version must be accepted again.
 
-### Help articles
+### Who has read them
 
-Lists hr knowledge base you have access to. Press a row to open it.
+Lists policy acknowledgements you have access to. Press a row to open it.
 
-### Benefits
+## Administration: Organisation
 
-Lists benefit schemes you have access to. Press a row to open it.
-
-### HR forms
-
-Forms that HR has made, for example for a uniform.
-
-1. Choose a form and fill it in.
-2. Follow the answer in the list below.
-
-## Setup
-
-### Organisation
+### Companies and sites
 
 Everything a company needs before it can start.
 
@@ -436,14 +709,8 @@ Bring existing data in, with a check before anything is saved.
 - The same code twice in one file stops both rows. Keep the right one.
 - Importing again updates the same records. It makes no copies.
 
-### Reports
+## Administration: Users and access
 
-Ready reports, and your own.
+### Audit log
 
-1. Open a report, or build one from any kind of record you have access to.
-2. Add filters, groups and totals.
-3. Save it, download it, or send it by email on a schedule.
-
-**Good to know**
-
-- Someone else who opens your report sees only their own records, so totals can differ.
+Lists audit log you have access to. Press a row to open it.

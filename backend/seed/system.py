@@ -160,8 +160,8 @@ def run():
     every = set(REGISTRY) | set(PSEUDO)
     roles = {}
     for key, name, text in ROLES:
-        roles[key], _ = add(Role, {"key": key}, {"name": name, "description": text, "is_system": True})
-        permissions(roles[key], every - seen)  # a permission an admin has taken away is not given back
+        roles[key], new = add(Role, {"key": key}, {"name": name, "description": text, "is_system": True})
+        permissions(roles[key], None if new else every - seen)  # a permission an admin has taken away is not given back
     Setting.objects.update_or_create(key="known-resources", defaults={"value": {"keys": sorted(every)}, "description": "Written by setup: which records already have permissions."})
     for code, name in STATES.items():
         add(State, {"code": code}, {"name": name})

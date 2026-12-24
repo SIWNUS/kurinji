@@ -15,16 +15,17 @@ The same help is on every screen under the question mark, where “Show me” po
 - Read and accept the policies
 - Choose how you are told about things
 
-## My day
+## My day: Today
 
 ### My day
 
-Punch in and out, and see your leave, tasks, payslip and news in one place.
+Punch in and out, and see your leave, tasks, payslip, insurance and news in one place.
 
 1. Press “Punch in” when you start and “Punch out” when you stop.
 2. Without a connection the punch is kept on your phone and sent later.
 3. Open a task or policy that waits for you.
 4. Press “Apply for leave” to plan time off.
+5. Look under “My insurance” for your member number, who is covered and how to claim.
 
 **Good to know**
 
@@ -55,7 +56,7 @@ Every request that waits for your decision, whatever its kind.
 - “Send back” lets the person correct the request. “Reject” ends it.
 - Requests with a number to fill in, such as an approved amount, must be decided one at a time.
 
-## Time
+## Time and attendance: Attendance
 
 ### My attendance
 
@@ -68,6 +69,34 @@ Each day with its punches, and the days that need a correction.
 **Good to know**
 
 - The original punches are always kept. A correction is added beside them.
+
+### On duty, home, gate pass
+
+Lists on duty, work from home and gate pass you have access to. Press a row to open it.
+
+## Time and attendance: Shifts
+
+### Shift and roster
+
+Who works which shift on which day.
+
+1. Press a cell to change one day for one person.
+2. Use a rotation plan for shifts that repeat.
+3. Look for night shifts, which are shaded.
+
+**Good to know**
+
+- A change after the day is frozen for payroll is not possible. Use a correction.
+
+### Shift changes
+
+Lists shift changes and swaps you have access to. Press a row to open it.
+
+### Overtime
+
+Lists overtime you have access to. Press a row to open it.
+
+## Time and attendance: Leave
 
 ### Leave
 
@@ -82,27 +111,7 @@ Apply for leave and see how your balance changes.
 - Whether a weekend or holiday between two leave days counts depends on the rule for that kind of leave. The preview shows it.
 - To cancel approved leave, open it and press “Cancel leave”. The days come back after approval.
 
-### Shift and roster
-
-Who works which shift on which day.
-
-1. Press a cell to change one day for one person.
-2. Use a rotation plan for shifts that repeat.
-3. Look for night shifts, which are shaded.
-
-**Good to know**
-
-- A change after the day is frozen for payroll is not possible. Use a correction.
-
-### On duty, home, gate pass
-
-Lists on duty, work from home and gate pass you have access to. Press a row to open it.
-
-### Overtime
-
-Lists overtime you have access to. Press a row to open it.
-
-## Money
+## Pay and benefits: Pay and tax
 
 ### My pay
 
@@ -116,18 +125,6 @@ Payslips, tax so far, salary and loans.
 
 - If an amount looks wrong, open the line first. If it is still unclear, ask HR from the helpdesk.
 
-### Claims
-
-Lists claims you have access to. Press a row to open it.
-
-### Travel
-
-Lists travel requests you have access to. Press a row to open it.
-
-### Loans
-
-Lists loans and advances you have access to. Press a row to open it.
-
 ### Tax declaration
 
 Choose your tax regime and say what you plan to claim.
@@ -140,11 +137,35 @@ Choose your tax regime and say what you plan to claim.
 
 - Enter salary from an earlier employer in this tax year. Without it, too little tax is deducted and you owe it later.
 
-### Benefits
+## Pay and benefits: Claims and loans
+
+### Claims
+
+Lists claims you have access to. Press a row to open it.
+
+### Travel
+
+Lists travel requests you have access to. Press a row to open it.
+
+### Loans
+
+Lists loans and advances you have access to. Press a row to open it.
+
+## Pay and benefits: Insurance and benefits
+
+### My cover and benefits
 
 Lists benefit enrolments you have access to. Press a row to open it.
 
-## Work and growth
+### Medical claims
+
+Lists medical claims you have access to. Press a row to open it.
+
+### My family
+
+Lists family members you have access to. Press a row to open it.
+
+## Work and growth: Goals and reviews
 
 ### My goals
 
@@ -153,6 +174,8 @@ Lists goals you have access to. Press a row to open it.
 ### Appraisals
 
 Lists appraisals you have access to. Press a row to open it.
+
+## Work and growth: Learning and skills
 
 ### Learning
 
@@ -169,6 +192,8 @@ Courses given to you, certificates and skills.
 
 Lists employee skills you have access to. Press a row to open it.
 
+## Work and growth: Jobs
+
 ### Job board
 
 Apply for a new role or refer someone.
@@ -184,7 +209,7 @@ Apply for a new role or refer someone.
 
 Lists interviews you have access to. Press a row to open it.
 
-## Company
+## Company: People and news
 
 ### Directory
 
@@ -203,6 +228,16 @@ News and circulars for your company and site.
 
 1. Open an item to read it.
 2. Confirm it if it asks you to.
+
+### Events
+
+Lists events you have access to. Press a row to open it.
+
+### Recognition
+
+Lists awards and nominations you have access to. Press a row to open it.
+
+## Company: Rules and opinions
 
 ### Policies
 
@@ -231,15 +266,7 @@ Share what you think. Anonymous surveys never store your name.
 
 Lists suggestions you have access to. Press a row to open it.
 
-### Events
-
-Lists events you have access to. Press a row to open it.
-
-### Recognition
-
-Lists awards and nominations you have access to. Press a row to open it.
-
-## Help
+## Help and my records: Help
 
 ### Ask HR
 
@@ -265,12 +292,22 @@ Grievances and disciplinary matters.
 
 - Do not discuss a case in the helpdesk or in comments elsewhere.
 
+## Help and my records: My records
+
+### My profile
+
+Lists my profile you have access to. Press a row to open it.
+
 ### HR forms
 
 Forms that HR has made, for example for a uniform.
 
 1. Choose a form and fill it in.
 2. Follow the answer in the list below.
+
+### My letters
+
+Lists letters you have access to. Press a row to open it.
 
 ### Resignation
 
@@ -283,7 +320,3 @@ From notice to final settlement and letters.
 **Good to know**
 
 - Sign-in ends after the last working day even if clearance is not finished.
-
-### My profile
-
-Lists my profile you have access to. Press a row to open it.

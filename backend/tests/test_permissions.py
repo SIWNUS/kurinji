@@ -33,6 +33,22 @@ def reports_of(boss):
     return out
 
 
+def department_of(boss):
+    """People in the departments somebody heads, with the departments below, but never the person or the managers above."""
+    from org.models import Department
+    from people.models import Employee
+
+    parents = dict(Department.objects.values_list("pk", "parent_id"))
+    mine = set(Department.objects.filter(head=boss).values_list("pk", flat=True))
+    for _ in parents:
+        mine |= {k for k, p in parents.items() if p in mine}
+    managers, above, at = dict(Employee.objects.values_list("pk", "manager_id")), {boss}, boss
+    while managers.get(at) and managers[at] not in above:
+        at = managers[at]
+        above.add(at)
+    return mine, set(Employee.objects.filter(department__in=mine).values_list("pk", flat=True)) - above
+
+
 def follow(obj, path):
     for part in path.split("__"):
         if part in ("pk", "id") or obj is None:
@@ -44,9 +60,13 @@ def follow(obj, path):
 @pytest.mark.parametrize("role", ROLES)
 @pytest.mark.parametrize("group", range(6))
 def test_lists_and_changed_ids(as_role, role, group):
+    from people.models import Employee
+
     c = as_role(role)
     with use_db("practice"):
         team = reports_of(c.person.employee_id) if c.person.employee_id else set()
+        direct = set(Employee.objects.filter(manager=c.person.employee_id).values_list("pk", flat=True)) if c.person.employee_id else set()
+        departments, headed = department_of(c.person.employee_id) if c.person.employee_id else (set(), set())
         sites = {s for ur in c.person.user_roles.all() for s in ur.sites.values_list("pk", flat=True)}
         held = [ur.role.key for ur in c.person.user_roles.select_related("role")]
     for key in GROUPS[group]:
@@ -57,11 +77,13 @@ def test_lists_and_changed_ids(as_role, role, group):
         seen = {x["id"] for x in res.json()["results"]} if scopes else set()
         with use_db("practice"):
             rows = {o.pk: o for o in r.model.objects.filter(pk__in=seen)}
-            if r.emp_path is not None and scopes and scopes <= {"own", "team", "site"}:
+            if r.emp_path is not None and scopes and scopes <= {"own", "direct", "team", "department", "site"}:
                 for o in rows.values():
                     e = follow(o, r.emp_path) if r.emp_path else o
                     mine = getattr(o, "assignee_id", None) == c.person.pk or (c.person.candidate_id and getattr(o, "candidate_id", None) == c.person.candidate_id)  # a task given to them, or their own letter
-                    ok = mine or e is not None and ((e.pk == c.person.employee_id) or ("team" in scopes and e.pk in team) or ("site" in scopes and e.site_id in sites))
+                    ok = mine or e is not None and ((e.pk == c.person.employee_id) or ("direct" in scopes and e.pk in direct) or ("team" in scopes and e.pk in team) or ("department" in scopes and e.pk in headed) or ("site" in scopes and e.site_id in sites))
+                    if r.department_path and "department" in scopes:
+                        ok = ok or getattr(o, f"{r.department_path}_id") in departments
                     assert ok, f"{role} can see {key} {o.pk} of {e}"
             every = list(r.model.objects.order_by("-pk").values_list("pk", flat=True)[:400])
         total = res.json()["count"] if scopes else 0
@@ -79,7 +101,7 @@ def test_lists_and_changed_ids(as_role, role, group):
                     assert got in (403, 404), f"{role} ran {a.name} on {key} {pk}: {got}"
 
 
-@pytest.mark.parametrize("role", ["hr_head", "hr_exec", "payroll", "recruiter", "sysadmin"])
+@pytest.mark.parametrize("role", ["hr_head", "hr_exec", "hr_admin", "payroll", "recruiter", "sysadmin"])
 def test_wide_roles_see_everything_in_their_scope(as_role, role):
     """Too little access is also a bug. These demo accounts cover all companies."""
     c = as_role(role)
@@ -122,9 +144,9 @@ def test_exports_follow_the_list(as_role, role):
 # Every other endpoint: who gets an answer.
 VIEWS = {
     "me/": set(ROLES), "me/counts/": set(ROLES), "notifications/": set(ROLES), "approvals/": set(ROLES), "me/data/": STAFF, "search/?q=an": set(ROLES), "guide/?screen=home": set(ROLES), "help/?q=leave": set(ROLES), "setup-tasks/": set(ROLES), "health/": set(ROLES), "ai/ocr/": set(ROLES), "ai/chat/": set(ROLES),
-    "directory/?q=a": STAFF, "org-chart/": STAFF, "my/punch/": STAFF, "attendance/month/": STAFF, "leave/summary/": STAFF, "my/pay/": STAFF, "job-board/": STAFF, "permissions/": {"sysadmin", "hr_head"}, "config/": {"sysadmin", "recruiter", *HR}, "imports/kinds/": {"hr_exec", "hr_head", "payroll", "recruiter", "sysadmin"},
-    "registers/": PAY, "pipeline/": {"recruiter", *HR}, "ai/settings/": {"sysadmin", "hr_head"}, "checks/": {"manager", "site_supervisor", *HR, "payroll"}, "dashboards/payroll/": {"payroll", "hr_head", "management"}, "dashboards/executive/": {"management", "hr_head"}, "dashboards/recruitment/": {"recruiter", *HR, "management"},
-    "dashboards/compliance/": {"payroll", *HR, "management"}, "kpis/": {"hr_head", "management"},
+    "directory/?q=a": STAFF, "org-chart/": STAFF, "my/punch/": STAFF, "attendance/month/": STAFF, "leave/summary/": STAFF, "my/pay/": STAFF, "job-board/": STAFF, "permissions/": {"sysadmin", "hr_head"}, "config/": {"sysadmin", "recruiter", *HR}, "imports/kinds/": {"hr_exec", "hr_admin", "hr_head", "payroll", "recruiter", "sysadmin"},
+    "registers/": PAY, "pipeline/": {"recruiter", *HR}, "ai/settings/": {"sysadmin", "hr_head"}, "checks/": {"team_lead", "manager", "dept_head", "hr_admin", "site_supervisor", *HR, "payroll"}, "dashboards/payroll/": {"payroll", "hr_head", "management", "chief"}, "dashboards/executive/": {"management", "chief", "hr_head"}, "dashboards/recruitment/": {"recruiter", *HR, "management", "chief"},
+    "dashboards/compliance/": {"payroll", *HR, "management", "chief"}, "kpis/": {"hr_head", "chief"},
 }
 
 

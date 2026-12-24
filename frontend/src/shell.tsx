@@ -1,7 +1,8 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { api, type Row, useGet, useRun } from "./api";
-import { signOut, useApp } from "./app";
+import { entriesFor } from "./menu";
+import { type MenuItem, signOut, useApp } from "./app";
 import { Assistant } from "./assistant";
 import { DemoBar } from "./demo";
 import { ago } from "./format";
@@ -17,13 +18,19 @@ export function screenOf(path: string, role: string) {
   if (!a) return `home/${role}`;
   return a === "r" ? `r/${b}` : a;
 }
+const SHORT = 7; // a main group with no more screens than this shows them all at once
 function Side({ open, close }: { open: boolean; close: () => void }) {
-  const { role } = useApp(), at = useLocation(), counts = useGet("me/counts/", { every: 60_000 }), here = at.pathname + at.search;
-  const all = role.menu.flatMap((s) => s.items), best = all.filter((i) => here === i.url || (i.url !== "/" && at.pathname.startsWith(i.url.split("?")[0]) && (!i.url.includes("?") || here.startsWith(i.url)))).sort((a, b) => b.url.length - a.url.length)[0];
-  // Long menus stay folded except for the first two parts and the one in use. What a person opens or closes is remembered.
-  const key = `menu-${role.key}`, [folds, setFolds] = useState<Row>(() => { try { return JSON.parse(localStorage.getItem(key) ?? "{}"); } catch { return {}; } }), shown = (s: Row, i: number) => folds[s.section] ?? (role.menu.length < 4 || i < 2 || s.items.includes(best));
-  const fold = (s: Row, i: number) => { const n = { ...folds, [s.section]: !shown(s, i) }; setFolds(n); localStorage.setItem(key, JSON.stringify(n)); };
-  return <nav className={`side ${open ? "open" : ""}`} aria-label="Main" data-help="menu"><Link className="brand" to="/" onClick={close}><Mark />Kurinji</Link><div className="nav">{role.menu.map((s, k) => <div key={s.section}><h2><button aria-expanded={shown(s, k)} onClick={() => fold(s, k)}>{s.section}<Icon name="right" size={14} /></button></h2>{shown(s, k) && <ul>{s.items.map((i) => { const n = i.url === "/approvals" ? counts.data?.approvals : i.url === "/tasks" ? counts.data?.tasks : 0; return <li key={i.label}><Link to={i.url} className={best === i ? "on" : ""} aria-current={best === i ? "page" : undefined} onClick={close}><Icon name={i.icon} size={19} />{i.label}{n > 0 && <span className="n">{n}</span>}</Link></li>; })}</ul>}</div>)}</div></nav>;
+  const { role } = useApp(), at = useLocation(), counts = useGet("me/counts/", { every: 60_000 }), [first, ...rest] = role.menu, plain = role.key === "employee" || role.key === "candidate";
+  // One main group and one subgroup are open at a time, so the menu never grows past a screen. The first group stays open.
+  const [main, setMain] = useState(""), [sub, setSub] = useState<string | null>(null), fits = entriesFor(role.menu, at.pathname, at.search), now = fits.find((f) => f.section === main) ?? fits[0];
+  useEffect(() => { if (now) { if (now.section !== first?.section) setMain(now.section); setSub(now.group); } }, [at.pathname, at.search]); // eslint-disable-line react-hooks/exhaustive-deps
+  const link = (i: MenuItem, icon: boolean) => { const n = i.url === "/approvals" ? counts.data?.approvals : i.url === "/tasks" ? counts.data?.tasks : 0, on = now?.item === i; return <li key={i.label}><Link to={i.url} className={on ? "on" : ""} aria-current={on ? "page" : undefined} onClick={close}>{icon && <Icon name={i.icon} size={19} />}{i.label}{n > 0 && <span className="n">{n}</span>}</Link></li>; };
+  return <nav className={`side ${open ? "open" : ""}`} aria-label="Main" data-help="menu"><Link className="brand" to="/" onClick={close}><Mark />Kurinji</Link><div className="nav">
+    {first && <ul className="nav-first">{first.groups.flatMap((g) => g.items).map((i) => link(i, true))}</ul>}
+    {rest.map((s) => { const shown = main === s.section, few = s.groups.length === 1 || s.groups.reduce((n, g) => n + g.items.length, 0) <= SHORT, current = s.groups.some((g) => g.name === sub) ? sub : sub === "" ? "" : s.groups[0].name;
+      return <section key={s.section} className={shown ? "open" : ""}><h2><button aria-expanded={shown} onClick={() => { setMain(shown ? "" : s.section); setSub(now?.section === s.section ? now.group : null); }}><Icon name={s.icon} size={19} /><span>{s.section}</span><Icon name="right" size={14} /></button></h2>
+        {shown && <div className="nav-in">{s.groups.map((g) => few ? <div key={g.name}>{s.groups.length > 1 && <h3 className="flat">{g.name}</h3>}<ul>{g.items.map((i) => link(i, plain))}</ul></div>
+          : <div key={g.name}><h3><button aria-expanded={current === g.name} onClick={() => setSub(current === g.name ? "" : g.name)}><span>{g.name}</span><Icon name="right" size={12} /></button></h3>{current === g.name && <ul>{g.items.map((i) => link(i, plain))}</ul>}</div>)}</div>}</section>; })}</div></nav>;
 }
 function SearchBox() {
   const [q, setQ] = useState(""), [late, setLate] = useState(""), [open, setOpen] = useState(false), nav = useNavigate(), box = useRef<HTMLDivElement>(null);
@@ -64,7 +71,7 @@ function Spotlight({ items, done }: { items: Row[]; done: () => void }) {
   const h = Math.min(box.height, innerHeight * 0.5), below = box.top + h + 190 < innerHeight;
   return <div onKeyDown={(e) => { if (e.key === "Escape") done(); }}><div className="spot" style={{ left: box.left - 5, top: box.top - 5, width: box.width + 10, height: h + 10 }} /><div className="spot-text" role="dialog" aria-label={`Step ${i + 1} of ${live.length}`} style={{ left: Math.max(12, Math.min(box.left, innerWidth - 345)), top: below ? box.top + h + 16 : Math.max(12, box.top - 170) }}><p>{now.text}</p><div className="row between"><span className="soft small">{i + 1} of {live.length}</span><div className="row"><Button size="sm" onClick={done}>Stop</Button><button ref={next} className="btn sm main-btn" onClick={() => i + 1 < live.length ? setI(i + 1) : done()}>{i + 1 < live.length ? "Next" : "Finish"}</button></div></div></div></div>;
 }
-const TOUR = [{ control: "home", text: "This is your home. What needs you today comes first." }, { control: "menu", text: "The menu has everything your role can use, in the order of a normal day." }, { control: "find", text: "Search finds people, records, policies and help. Press / to jump here." }, { control: "bell", text: "Approvals, letters and reminders arrive here." }, { control: "ask", text: "Ask a question in English, Tamil or Hindi. The assistant sees only what you may see." }, { control: "help", text: "Every screen has its own help: what it is for, the steps, and “Show me”, which points at the controls." }];
+const TOUR = [{ control: "home", text: "This is your home. What needs you today comes first." }, { control: "menu", text: "The menu has everything your role can use. Open a main group, then a part of it. Your own leave, pay and records are always there too." }, { control: "find", text: "Search finds people, records, policies and help. Press / to jump here." }, { control: "bell", text: "Approvals, letters and reminders arrive here." }, { control: "ask", text: "Ask a question in English, Tamil or Hindi. The assistant sees only what you may see." }, { control: "help", text: "Every screen has its own help: what it is for, the steps, and “Show me”, which points at the controls." }];
 export function Shell() {
   const { me, role, setRole, state } = useApp(), at = useLocation(), nav = useNavigate(), counts = useGet("me/counts/", { every: 60_000 }), { run } = useRun();
   const [side, setSide] = useState(false), [panel, setPanel] = useState<"" | "help" | "bell" | "ask">(""), [spot, setSpot] = useState<Row[] | null>(null), [online, setOnline] = useState(navigator.onLine), [pending, setPending] = useState(waiting().length), main = useRef<HTMLElement>(null);
@@ -73,7 +80,7 @@ export function Shell() {
   const tour = useCallback(() => { setSpot(TOUR); }, []);
   useEffect(() => { const want = new URLSearchParams(at.search).get("tour") === "1"; if (want || (!state.demo && !me.preferences.tour && at.pathname === "/")) { const t = setTimeout(tour, 500); if (want) nav("/", { replace: true }); return () => clearTimeout(t); } }, [at.search]); // eslint-disable-line react-hooks/exhaustive-deps
   const finish = () => { if (spot === TOUR) void run(() => api("me/", { preferences: { tour: true } }, "PATCH"), { ok: null }); setSpot(null); };
-  const items = role.menu.flatMap((s) => s.items).slice(0, 3), short = (l: string) => l.length > 14 ? l.split(" ").slice(0, 2).join(" ").replace(/ (and|for|or|of)$/, "") : l;
+  const short = (l: string) => l.length > 14 ? l.split(" ").slice(0, 2).join(" ").replace(/ (and|for|or|of)$/, "") : l;
   return <><a className="skip" href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Skip to content</a>
     {state.demo && !state.practice && <DemoBar />}{state.practice && <div className="practice">Practice mode. Everyone here is invented.<Button size="sm" onClick={() => void run(() => api("auth/practice/", { on: false }), { ok: null, quiet: true }).then((r) => { if (r) location.href = "/"; })}>Leave practice</Button></div>}{!online && <div className="offline" role="status">No connection. You can still punch; it will be sent when the connection is back.</div>}{online && pending > 0 && <div className="practice" role="status">{pending} saved {pending === 1 ? "punch is" : "punches are"} waiting to be sent.</div>}
     <div className="shell">{side && <div className="scrim" style={{ zIndex: 48 }} onClick={() => setSide(false)} />}<Side key={role.key} open={side} close={() => setSide(false)} />
@@ -81,6 +88,6 @@ export function Shell() {
         <span data-help="ask"><IconButton icon="spark" label="Ask the assistant" onClick={() => setPanel(panel === "ask" ? "" : "ask")} /></span><span data-help="bell"><IconButton icon="bell" label="Notifications" count={counts.data?.notifications} onClick={() => setPanel(panel === "bell" ? "" : "bell")} /></span><span data-help="help"><IconButton icon="help" label="Help for this screen" onClick={() => setPanel(panel === "help" ? "" : "help")} /></span>
         <Menu label="Your account" button={(p) => <button {...p} className="btn icon" aria-label="Your account"><Avatar name={me.name} photo={me.employee?.photo} /></button>}><div style={{ padding: "8px 10px" }}><strong>{me.name}</strong><div className="soft small">{role.name}{me.employee ? `, ${me.employee.code}` : ""}</div></div>{me.roles.length > 1 && me.roles.filter((r) => r.key !== role.key).map((r) => <button key={r.key} onClick={() => { setRole(r.key); nav("/"); }}><Icon name="refresh" size={18} />Switch to {r.name}</button>)}{me.employee && <Link to={`/profile`}><Icon name="user" size={18} />My profile</Link>}<Link to="/account"><Icon name="gear" size={18} />Account and security</Link><button onClick={tour}><Icon name="play" size={18} />Take the tour</button><button onClick={() => void signOut()}><Icon name="exit" size={18} />Sign out</button></Menu></header>
         <main className="main" id="main" ref={main} tabIndex={-1}><Outlet /></main></div></div>
-    <nav className="bar" aria-label="Quick">{items.map((i) => <Link key={i.label} to={i.url} className={at.pathname === i.url.split("?")[0] ? "on" : ""}><Icon name={i.icon} size={22} />{short(i.label)}{i.url === "/approvals" && counts.data?.approvals > 0 && <span className="n">{counts.data.approvals}</span>}</Link>)}<button onClick={() => setSide(true)}><Icon name="menu" size={22} />Menu</button></nav>
+    <nav className="bar" aria-label="Quick">{role.quick.map((i) => <Link key={i.label} to={i.url} className={at.pathname === i.url.split("?")[0] ? "on" : ""}><Icon name={i.icon} size={22} />{short(i.label)}{i.url === "/approvals" && counts.data?.approvals > 0 && <span className="n">{counts.data.approvals}</span>}</Link>)}<button onClick={() => setSide(true)}><Icon name="menu" size={22} />Menu</button></nav>
     {panel === "help" && <HelpPanel close={() => setPanel("")} show={setSpot} />}{panel === "bell" && <Notes close={() => setPanel("")} />}{panel === "ask" && <Assistant close={() => setPanel("")} screen={screenOf(at.pathname, role.key)} />}{spot && <Spotlight items={spot} done={finish} />}<Toasts /></>;
 }

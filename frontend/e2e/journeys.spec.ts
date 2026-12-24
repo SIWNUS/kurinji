@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { approve, as, choose, create, iso, press, read, said } from "./help";
 
 test.setTimeout(170_000);
-const APPROVERS = ["manager", "hr_exec", "hr_head", "payroll", "payroll2", "management"];
+const APPROVERS = ["manager", "hr_exec", "hr_head", "payroll", "payroll2", "management", "chief"]; // the management account is also the head of Projects
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
 /** The test server writes its mail to a log. A candidate opens the link in the newest one. */
 async function mailedLink(to: string, part: string) {
@@ -20,8 +20,7 @@ test("from a requisition to a new employee", async ({ browser }) => {
   const stamp = Date.now().toString(36), title = `Quality engineer ${stamp}`, email = `asha.${stamp}@example.com`;
   const m = await as(browser, "manager"), own = (await read(m, "me/")).employee, me = await read(m, `r/employees/${own.id}/`);
   const req = await create(m, "/r/requisitions?new=1", "requisitions", { title, openings: "1", reason: "replacement", "@Replaces": own.code, justification: "The team is at its approved number, so this fills an existing place.", "@Company": me.company__label, "@Site": me.site__label, "@Department": me.department__label, "@Designation": "Site engineer" });
-  const head = (await read(await as(browser, "hr_exec"), `r/departments/${me.department}/`)).head__label as string;
-  await approve(browser, m, "requisitions", req, title, [head.match(/\((\w+)\)/)![1].toLowerCase(), ...APPROVERS]);
+  await approve(browser, m, "requisitions", req, title, ["management", ...APPROVERS]);
 
   const r = await as(browser, "recruiter");
   await r.goto(`/r/requisitions/${req}`);

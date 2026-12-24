@@ -94,3 +94,13 @@ One line each: what was unclear, and what was chosen.
 - The CTC preview on the payment settings is calculated by the payroll engine itself, for an invented person who works the whole tax year.
 - Only signing out removes the sign-in cookie, so that a late answer to an ended session cannot end a new one.
 - Candidates can read the list of document types, and their home screen has one upload button for each missing paper.
+- "Executive" in the list of dashboards is read as the HR executive. A company executive uses Management.
+- A team lead sees straight reports only. A manager also sees the people below them.
+- A department head sees the people of the departments they head and of the departments below, at every site, but not themselves as staff, not the managers above them, and no pay.
+- An HR admin keeps papers, records, set-up and services. Pay, bank details, cases, ratings and hiring decisions stay with other roles.
+- The CEO and COO share one role: totals of the whole group. Management sees totals of the companies given to it. Names appear to both only in requests that wait for their decision.
+- On a running system, management accounts without a named company saw all companies before, so they keep "all companies" until somebody limits them.
+- The payroll cost of a company is hidden from the CEO's comparison when it has very few people, because the total would tell somebody's pay.
+- The menu is built from permissions: a main group or subgroup without a screen the role can use is not shown.
+- Insurance on the first screen shows only active enrolments. A policy past its renewal date is shown as ended, so nobody relies on it.
+- An insurance card opens for the covered person and for those who may see the enrolment.

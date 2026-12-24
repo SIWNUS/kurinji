@@ -111,10 +111,11 @@ def resolve(step, instance, obj):
         elif p.employee and p.employee.manager:
             people, note = climb(p.employee.manager, barred, instance.key)
     if not people:
-        for role in ("hr_head", "management"):
-            people = [u for u in users_with_role(role) if u.pk not in barred]
+        top = kind == "role" and step.role and step.role.key == "management"
+        for role in ("chief", "hr_head") if top else ("hr_head", "chief", "management"):
+            people = [u for u in (users_with_role(role, company, site) if role == "management" else users_with_role(role)) if u.pk not in barred]
             if people:
-                note = (note + " " if note else "") + "No approver was found for this step, so it went to " + ("the HR head." if role == "hr_head" else "management.")
+                note = (note + " " if note else "") + "No approver was found for this step, so it went to " + {"hr_head": "the HR head.", "chief": "the CEO or COO.", "management": "management."}[role]
                 break
     return people, note.strip()
 

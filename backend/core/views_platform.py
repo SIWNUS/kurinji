@@ -50,7 +50,7 @@ class Me(APIView):
         return Response({
             "id": u.pk, "name": u.full_name, "username": u.username, "email": u.email, "language": u.language, "mfa": u.mfa_enabled, "must_change_password": u.must_change_password, "preferences": u.preferences,
             "employee": {"id": e.pk, "code": e.code, "name": e.name, "photo": e.photo_id, "site": str(e.site), "site_id": e.site_id, "designation": str(e.designation or ""), "manager": e.manager.name if e.manager else None} if e else None,
-            "candidate": u.candidate_id, "roles": [{"key": r, "name": names.get(r, r), "menu": menus.menu(r, access)} for r in roles],
+            "candidate": u.candidate_id, "roles": [{"key": r, "name": names.get(r, r), "menu": (m := menus.menu(r, access)), "quick": menus.quick(r, m)} for r in roles],
             "can": {k: sorted({a for (res, a) in access.grants if res == k}) for k in sorted({res for res, _ in access.grants})},
             "resources": {r.key: {"label": r.label, "plural": r.label_plural, "module": MODULE.get(r.module, r.module), "nav": r.nav} for r in REGISTRY.values() if access.can(r)},
             "counts": counts(u), "practice": in_practice(), "ai": ready(u, "chat"), "today": services.today(), "product": settings.PRODUCT_NAME})

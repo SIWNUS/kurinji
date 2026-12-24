@@ -100,11 +100,52 @@ test("HR head opens the command centre, a dashboard and a report of their own", 
   expect(file.suggestedFilename()).toContain(".xlsx");
 });
 
-test("management sees totals and no names", async ({ browser }) => {
-  const p = await as(browser, "management");
-  await expect(p.getByRole("heading", { name: "Group overview" })).toBeVisible();
+test("management sees its own company, and the CEO sees them side by side", async ({ browser }) => {
+  const p = await as(browser, "management"), home = await read(p, "home/management/");
+  await expect(p.getByRole("heading", { name: "Company overview" })).toBeVisible();
   await expect(p.locator(".stat").first()).toBeVisible();
+  expect(home.companies).toHaveLength(1);
   expect((await read(p, "r/employees/")).count ?? 0).toBeLessThanOrEqual(1);
+  const c = await as(browser, "chief");
+  await expect(c.getByRole("heading", { name: "Group overview" })).toBeVisible();
+  await expect(c.locator("[data-help=companies] tbody tr")).toHaveCount((await read(c, "home/chief/")).companies.length);
+  await expect(c.locator("[data-help=companies]")).toContainText(home.companies[0]);
+});
+
+test("team lead, department head and HR admin each start on their own screen", async ({ browser }) => {
+  const lead = await as(browser, "team_lead", true), team = (await read(lead, "home/team_lead/")).team;
+  await expect(lead.getByRole("heading", { name: "Team today" })).toBeVisible();
+  await expect(lead.locator("[data-help=week] li")).toHaveCount(7);
+  expect((await read(lead, "r/employees/")).count).toBe(team.length + 1);
+  const head = await as(browser, "dept_head"), d = await read(head, "home/dept_head/");
+  await expect(head.locator("#main h1")).toHaveText(d.departments[0]);
+  await head.getByRole("link", { name: "Ask for a position" }).click();
+  await expect(head.getByRole("dialog")).toBeVisible();
+  const admin = await as(browser, "hr_admin");
+  await admin.getByRole("link", { name: /Documents expiring/ }).click();
+  await expect(admin.locator("#main h1")).toHaveText(/documents/i);
+  await admin.goto("/payroll");
+  await expect(admin.getByText("You do not have access to this")).toBeVisible();
+});
+
+test("the menu opens one main group at a time and shows where you are", async ({ browser }) => {
+  const p = await as(browser, "hr_head"), nav = p.getByRole("navigation", { name: "Main" }), group = (name: string) => nav.getByRole("button", { name, exact: true });
+  await group("Talent acquisition").click();
+  await expect(group("Talent acquisition")).toHaveAttribute("aria-expanded", "true");
+  await group("Time and attendance").click();
+  await expect(group("Talent acquisition")).toHaveAttribute("aria-expanded", "false");
+  await p.goto("/r/offers");
+  await expect(group("Talent acquisition")).toHaveAttribute("aria-expanded", "true");
+  await expect(nav.locator("[aria-current=page]")).toHaveCount(1);
+  await expect(nav.locator("[aria-current=page]")).toHaveText("Offers");
+});
+
+test("an employee finds the insurance on the first screen", async ({ browser }) => {
+  const p = await as(browser, "employee", true), card = p.locator("[data-help=insurance]"), policy = (await read(p, "home/employee/")).insurance.policies[0];
+  await expect(card).toContainText(policy.member_number);
+  await expect(card.getByRole("link", { name: policy.helpline }).first()).toHaveAttribute("href", `tel:${policy.helpline.replace(/\D/g, "")}`);
+  await card.getByText("How to claim").first().click();
+  await expect(card).toContainText(policy.how.split("\n")[0]);
 });
 
 test("site supervisor sets up the shared phone and changes the roster", async ({ browser }) => {

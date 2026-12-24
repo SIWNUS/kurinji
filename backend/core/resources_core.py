@@ -323,7 +323,7 @@ def received(obj, user, data):
 class Letters(Resource):
     key, module, model = "letters", "documents", m.Letter
     emp_path, candidate_path = "employee", "candidate"
-    list_fields, filters, search = ("number", "subject", "employee", "candidate", "status", "issued_at"), ("employee", "candidate", "status", "template"), ("number", "subject", "employee__search", "candidate__name")
+    list_fields, filters, search = ("number", "subject", "employee", "candidate", "status", "issued_at"), ("employee", "candidate", "status", "template", "template__stage"), ("number", "subject", "employee__search", "candidate__name")
     date_field = "issued_at"
     exclude = ("restricted",)
     creatable = editable = deletable = False
@@ -544,7 +544,7 @@ def index_guide(o):
     index_later("guides", o.pk)
 
 
-simple("monitoring", m.MonitoringParameter, "analytics", {"hr_head": "all:vcudx", "management": "all:v", "hr_exec": "own:v", "payroll": "own:v"}, label="Monitoring parameter", own_path="owner", search=("name",), filters=("frequency", "status", "owner"), list_fields=("name", "frequency", "target", "actual", "status", "owner", "due_date"))
+simple("monitoring", m.MonitoringParameter, "analytics", {"hr_head": "all:vcudx", "hr_exec": "own:v", "payroll": "own:v"}, label="Monitoring parameter", own_path="owner", search=("name",), filters=("frequency", "status", "owner"), list_fields=("name", "frequency", "target", "actual", "status", "owner", "due_date"))
 
 
 # ---------------------------------------------------------------- audit and data protection

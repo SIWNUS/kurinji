@@ -5,7 +5,7 @@ import { useApp } from "./app";
 import { Chart } from "./charts";
 import { month, num, plural, sentence, when } from "./format";
 import { Conditions, field, Form, Picker } from "./form";
-import { CardValue } from "./homes";
+import { CardValue } from "./parts";
 import { type Action, ActionButton, type Meta, RecordForm, RecordList, RecordPage, useMeta } from "./records";
 import { Button, Card, Confirm, Dialog, Empty, Facts, Head, LinkButton, Loading, Meter, Segment, Show, Status, Tabs, Tag } from "./ui";
 import { Grid } from "./work";

@@ -521,7 +521,7 @@
 + Self-service | HR executive home: HR operations | Pending work of the assigned companies and sites | /home/hr_exec | E:HR executive adds
 + Self-service | Payroll home: Payroll status | Open runs, exceptions and government due dates | /home/payroll | E:payroll prepares
 + Self-service | HR head home: HR Command Centre | The whole group on one screen | /home/hr_head | E:HR head opens
-+ Self-service | Management home | Totals and trends, no personal details | /home/management | E:management sees totals
++ Self-service | Management home | Totals and trends, no personal details | /home/management | E:management sees its own
 + Self-service | Site supervisor home | Site roster and shared phone | /home/site_supervisor | E:site supervisor
 + Self-service | System administrator home | Users, settings and connections, no pay or grievances | /home/sysadmin | E:system administrator
 + Self-service | Candidate home | Own application, offer and documents only | /home/candidate | E:candidate reads
@@ -590,3 +590,16 @@
 + Imports | Excel import for every master, employees, balances, salaries, attendance and loans | Template, mapping, dry run with row errors, no duplicates on repeat | /import | O:import
 + Imports | A company from an empty database | First account on screen, then screens and Excel only | /import,companies | J:a_company_from_an_empty
 + Guidance | First start | First account or demo data, protected by a code from the server log | /account | U:first_account
++ Menus | Main groups with subgroups | Talent acquisition from manpower plan to appointment letter, People, Time and attendance, Pay and compliance and the rest. Empty groups are left out | / | R:main_groups
++ Menus | Every menu entry opens | A role never finds a screen that the server then refuses | / | R:every_menu_entry
++ Menus | My own | Working roles keep their own attendance, leave and pay in one group | / | R:working_roles_keep
++ Roles | Team lead | Straight reports only, today and the next seven days | employees,/home/team_lead | R:team_lead
++ Roles | Department head | The departments they head at every site, without the people above them, against approved positions | employees,headcount-plans,/home/dept_head | R:department_head
++ Roles | HR admin | Papers, missing details, insurance renewals and requests, without pay, bank or cases | employees,benefit-schemes,/home/hr_admin | R:hr_admin
++ Roles | Management of named companies | Totals of the companies given to the person | /home/management | R:management
++ Roles | CEO and COO | Companies side by side, as totals | /home/chief | R:chief
++ Roles | New roles on a running system | Added with their permissions. Changed permissions stay | /permissions | R:new_roles_arrive
++ Insurance | Insurance on the first screen | Insurer, numbers, cover, who is covered, helpline, how to claim, open claims | benefit-enrolments,/home/employee | R:insurance
++ Menus | One main group open at a time | The group of the open screen opens by itself | / | E:the menu opens
++ Roles | Own first screen for team lead, department head and HR admin | On phone and computer | /home/team_lead,/home/dept_head,/home/hr_admin | E:team lead, department head
++ Insurance | Insurance card on a phone | Helpline to tap, steps to claim | /home/employee | E:an employee finds the insurance

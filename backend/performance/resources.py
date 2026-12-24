@@ -61,7 +61,7 @@ def calibration(obj, user, data):
     return "Managers can no longer change ratings. HR can now calibrate."
 
 
-simple("review-cycles", m.ReviewCycle, "performance", {**LIB, "management": "all:v"}, search=("name",), natural_key=("name",), company_path="company", shared_when_blank=True, lookup=True, readonly=("status",),
+simple("review-cycles", m.ReviewCycle, "performance", {**LIB, "management": "scope:v"}, search=("name",), natural_key=("name",), company_path="company", shared_when_blank=True, lookup=True, readonly=("status",),
        actions=[Action("start", "Start the cycle", start_cycle, "update", when=lambda c: c.status == "planned", primary=True), Action("calibrate", "Move to calibration", calibration, "update", when=lambda c: c.status == "active"),
                 Action("close", "Close", close_cycle, "update", [F("force", "bool", "Close anyway")], when=lambda c: c.status in ("active", "calibration"))],
        clean=lambda self, o, u, c: _cycle_dates(o))
@@ -106,7 +106,7 @@ class Goals(Resource):
         return q
 
     def restrict(self, qs, access, action):
-        return qs if action == "view" or access.has_role("hr_exec", "hr_head") else qs.filter(employee__in=[*access.own_ids, *access.team_ids])
+        return qs if action == "view" or access.has_role("hr_exec", "hr_head") else qs.filter(employee__in=[*access.own_ids, *access.led_ids])
 
     actions = [Action("agree", "Agree this goal", agree, "update", when=lambda g: g.status == "proposed", primary=True)]
 
@@ -252,7 +252,7 @@ class FeedbackResource(Resource):
     def restrict(self, qs, access, action):
         if access.has_role("hr_exec", "hr_head"):
             return qs
-        return qs.filter(self.own_q(access) | Q(appraisal__employee__in=access.team_ids))
+        return qs.filter(self.own_q(access) | Q(appraisal__employee__in=access.led_ids))
 
     def out(self, obj, access, names=None):
         d = super().out(obj, access, names)

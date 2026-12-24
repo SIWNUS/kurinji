@@ -434,6 +434,8 @@ class BenefitScheme(Base):
     eligibility = models.JSONField(default=list, blank=True, help_text="Conditions on the employee.")
     covers_dependants = models.BooleanField(default=False)
     capacity = models.PositiveIntegerField(default=0, help_text="Seats or rooms. 0 means no limit.")
+    helpline = models.CharField(max_length=60, blank=True, help_text="The number people call at the hospital. Shown on their first screen.")
+    claim_help = models.TextField(blank=True, verbose_name="How to claim", help_text="One step on each line. Shown on the first screen of everybody who is covered.")
     active = models.BooleanField(default=True)
 
 
@@ -445,6 +447,7 @@ class BenefitEnrolment(Base):
     member_number = models.CharField(max_length=60, blank=True)
     dependants: models.ManyToManyField = models.ManyToManyField("people.FamilyMember", blank=True)
     detail = models.CharField(max_length=200, blank=True, help_text="Route and stop, room number, or size issued.")
+    card = models.ForeignKey("core.Document", models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Insurance card", help_text="The person can open it from their first screen.")
 
     def __str__(self):
         return f"{self.employee} in {self.scheme}"

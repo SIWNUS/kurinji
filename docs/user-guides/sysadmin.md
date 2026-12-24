@@ -17,7 +17,7 @@ The same help is on every screen under the question mark, where “Show me” po
 - Connect the gate cameras, if you use them
 - Add an AI key, if you want AI features
 
-## System
+## Overview: Today
 
 ### System status
 
@@ -31,6 +31,101 @@ Accounts, connections and background jobs. This role does not see pay or persona
 
 - Giving a role without choosing companies or sites gives no access for roles that need them.
 
+### Approvals
+
+Every request that waits for your decision, whatever its kind.
+
+1. Read the summary. Open the full record if you need more.
+2. Approve, or send it back with a comment so that the person can change it.
+3. Choose several and approve them together.
+
+**Good to know**
+
+- “Send back” lets the person correct the request. “Reject” ends it.
+- Requests with a number to fill in, such as an approved amount, must be decided one at a time.
+
+### Tasks
+
+Checklist work given to you, such as joining and clearance steps.
+
+1. Open a task to read what is needed.
+2. Mark it done, or skip it with a reason.
+
+**Good to know**
+
+- A clearance task stops a final settlement until it is done.
+
+## People: Staff records
+
+### Org chart
+
+Who reports to whom.
+
+1. Press the number beside a person to open their team.
+2. Choose “My line” to see only your managers and reports.
+
+**Good to know**
+
+- A person without a manager appears at the top. Fix it with a movement.
+
+## People: Assets
+
+### Assets
+
+Lists assets you have access to. Press a row to open it.
+
+## Time and attendance: Gate and devices
+
+### Registered phones
+
+Lists shared phones you have access to. Press a row to open it.
+
+### Cameras
+
+Attendance from the cameras at the gate, by face.
+
+1. Add the camera with the RTSP address from its manual, then press “Test the camera”.
+2. Register workers on the shared phone after the camera is added. They agree to cameras at the same time.
+3. Watch the live picture once at a busy hour and see that names appear.
+
+**Good to know**
+
+- Mount it at face height, 1 to 3 metres from where people walk, with light on the face and not behind it.
+- Only workers who agreed to cameras are recognised. Pictures of anybody else are not kept.
+- Put up a notice at the gate that says cameras record attendance.
+- Keep the shared phone ready for when a camera has no picture.
+
+## Administration: Organisation
+
+### Companies and sites
+
+Everything a company needs before it can start.
+
+1. Work from the top of the page.
+2. Type records in, or use Excel.
+3. Come back at any time; the counts show what is there.
+
+**Good to know**
+
+- Add companies, sites and departments before employees, because the employee file refers to them.
+
+### Import from Excel
+
+Bring existing data in, with a check before anything is saved.
+
+1. Choose what you import and download the template, or use your own file.
+2. Match the columns.
+3. Check the file. Fix the rows with a problem, or leave them out.
+4. Save.
+
+**Good to know**
+
+- Choose the right date order: 05/04/2026 is 5 April in India.
+- The same code twice in one file stops both rows. Keep the right one.
+- Importing again updates the same records. It makes no copies.
+
+## Administration: Users and access
+
 ### Users
 
 Accounts that can sign in.
@@ -42,6 +137,10 @@ Accounts that can sign in.
 **Good to know**
 
 - Every employee already has the Employee role.
+
+### Roles
+
+Lists roles you have access to. Press a row to open it.
 
 ### Permissions
 
@@ -55,27 +154,11 @@ What each role can see and do.
 - Only the HR head can give wider access to pay, bank, ID and case records.
 - A change applies at once to everybody with the role.
 
-### Roles
-
-Lists roles you have access to. Press a row to open it.
-
 ### Audit log
 
 Lists audit log you have access to. Press a row to open it.
 
-## Settings
-
-### Organisation
-
-Everything a company needs before it can start.
-
-1. Work from the top of the page.
-2. Type records in, or use Excel.
-3. Come back at any time; the counts show what is there.
-
-**Good to know**
-
-- Add companies, sites and departments before employees, because the employee file refers to them.
+## Administration: Rules
 
 ### Workflows
 
@@ -110,22 +193,7 @@ Lists settings you have access to. Press a row to open it.
 
 Lists help guides you have access to. Press a row to open it.
 
-### Import from Excel
-
-Bring existing data in, with a check before anything is saved.
-
-1. Choose what you import and download the template, or use your own file.
-2. Match the columns.
-3. Check the file. Fix the rows with a problem, or leave them out.
-4. Save.
-
-**Good to know**
-
-- Choose the right date order: 05/04/2026 is 5 April in India.
-- The same code twice in one file stops both rows. Keep the right one.
-- Importing again updates the same records. It makes no copies.
-
-## Connections
+## Administration: Connections
 
 ### Integrations
 
@@ -154,33 +222,3 @@ Your own AI keys, the model for each feature, and limits.
 
 - Everything outside AI works without a key.
 - Allow outside reading of pictures only after you have told your employees.
-
-### Shared phones
-
-Lists shared phones you have access to. Press a row to open it.
-
-### Cameras
-
-Attendance from the cameras at the gate, by face.
-
-1. Add the camera with the RTSP address from its manual, then press “Test the camera”.
-2. Register workers on the shared phone after the camera is added. They agree to cameras at the same time.
-3. Watch the live picture once at a busy hour and see that names appear.
-
-**Good to know**
-
-- Mount it at face height, 1 to 3 metres from where people walk, with light on the face and not behind it.
-- Only workers who agreed to cameras are recognised. Pictures of anybody else are not kept.
-- Put up a notice at the gate that says cameras record attendance.
-- Keep the shared phone ready for when a camera has no picture.
-
-### Tasks
-
-Checklist work given to you, such as joining and clearance steps.
-
-1. Open a task to read what is needed.
-2. Mark it done, or skip it with a reason.
-
-**Good to know**
-
-- A clearance task stops a final settlement until it is done.

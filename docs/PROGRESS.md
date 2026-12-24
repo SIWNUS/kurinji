@@ -15,6 +15,9 @@ Built: resume check with score, link checks, form against resume, interview answ
 ## From exam to full member of staff
 Four rounds with an online exam (`talent/rounds.py`, `talent/exams.py`), three months' pause, joining details and automatic staff record (`talent/joining.py`), probation and appointment letters (`people/services.py`), letters read from scans (`core/letter_import.py`), forms with versions (`core/forms.py`), payment settings for each company (`payroll/settings_view.py`).
 
+## Menus, roles and first screens
+Menus in main groups and subgroups (`core/menus.py`, list in `MENUS.md`). Roles added: team lead, department head, HR admin, CEO and COO (`core/resources_roles.py`). A different first screen for each role (`analytics/homes.py`, `frontend/src/leaders.tsx`). Insurance on the employee's first screen (`payroll/insurance.py`).
+
 ## Demo
 Built in: one command, one-press sign-in, a guided story and data that stays up to date. See `DEMO.md`. The story is `backend/seed/story.py`.
 

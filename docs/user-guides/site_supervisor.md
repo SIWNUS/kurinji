@@ -14,7 +14,7 @@ The same help is on every screen under the question mark, where “Show me” po
 - Register your workers
 - Check this week's roster
 
-## My site
+## Overview: Today
 
 ### Site today
 
@@ -29,6 +29,175 @@ See who has reached the site, run the shared phone and fix missed punches.
 - If a face is not recognised, the worker can use a code and a photo.
 - A worker must agree before you register a face.
 
+### Approvals
+
+Every request that waits for your decision, whatever its kind.
+
+1. Read the summary. Open the full record if you need more.
+2. Approve, or send it back with a comment so that the person can change it.
+3. Choose several and approve them together.
+
+**Good to know**
+
+- “Send back” lets the person correct the request. “Reject” ends it.
+- Requests with a number to fill in, such as an approved amount, must be decided one at a time.
+
+### Tasks
+
+Checklist work given to you, such as joining and clearance steps.
+
+1. Open a task to read what is needed.
+2. Mark it done, or skip it with a reason.
+
+**Good to know**
+
+- A clearance task stops a final settlement until it is done.
+
+## Overview: Numbers
+
+### Dashboards
+
+Charts and numbers by subject.
+
+1. Choose a dashboard, then a company, site or month.
+2. Press “Show table” for the exact numbers.
+3. Press a number to open the records behind it.
+
+**Good to know**
+
+- Small groups are shown as “Other”, so that nobody can be recognised.
+
+### Reports
+
+Ready reports, and your own.
+
+1. Open a report, or build one from any kind of record you have access to.
+2. Add filters, groups and totals.
+3. Save it, download it, or send it by email on a schedule.
+
+**Good to know**
+
+- Someone else who opens your report sees only their own records, so totals can differ.
+
+### Data checks
+
+Records that differ from what is usual.
+
+1. Open each line and decide whether it is right.
+2. Correct it in the record itself.
+
+**Good to know**
+
+- A mark here is not proof of a mistake or of misconduct.
+
+## Talent acquisition: Joining and onboarding
+
+### Onboarding
+
+Lists checklists you have access to. Press a row to open it.
+
+## People: Staff records
+
+### Employees
+
+One record for each person.
+
+1. Search by name or code.
+2. Add a person, or import a list.
+3. For somebody who worked here before, open the old record and press “Rehire”.
+
+**Good to know**
+
+- Adding a returning person as new loses the link to their history.
+
+### Org chart
+
+Who reports to whom.
+
+1. Press the number beside a person to open their team.
+2. Choose “My line” to see only your managers and reports.
+
+**Good to know**
+
+- A person without a manager appears at the top. Fix it with a movement.
+
+## People: Assets
+
+### Assets
+
+Lists assets you have access to. Press a row to open it.
+
+### Given to people
+
+Lists asset allocations you have access to. Press a row to open it.
+
+## Time and attendance: Attendance
+
+### Attendance
+
+Lists attendance you have access to. Press a row to open it.
+
+### Corrections
+
+Lists attendance corrections you have access to. Press a row to open it.
+
+### On duty, home, gate pass
+
+Lists on duty, work from home and gate pass you have access to. Press a row to open it.
+
+### Punches
+
+Lists punches you have access to. Press a row to open it.
+
+## Time and attendance: Shifts and roster
+
+### Roster
+
+Who works which shift on which day.
+
+1. Press a cell to change one day for one person.
+2. Use a rotation plan for shifts that repeat.
+3. Look for night shifts, which are shaded.
+
+**Good to know**
+
+- A change after the day is frozen for payroll is not possible. Use a correction.
+
+### Overtime
+
+Lists overtime you have access to. Press a row to open it.
+
+### Shift changes
+
+Lists shift changes and swaps you have access to. Press a row to open it.
+
+### Usual shifts
+
+Lists shift assignments you have access to. Press a row to open it.
+
+### Rotation
+
+Lists rotation plans you have access to. Press a row to open it.
+
+## Time and attendance: Leave
+
+### Leave requests
+
+Lists leave requests you have access to. Press a row to open it.
+
+### Team calendar
+
+Approved and waiting leave of your people.
+
+1. Press a day to see everyone who is away.
+2. Check this before you approve more leave.
+
+### Leave paid out
+
+Lists leave encashments you have access to. Press a row to open it.
+
+## Time and attendance: Gate and devices
+
 ### Shared phone
 
 Turn this phone into the attendance phone of one site.
@@ -41,6 +210,10 @@ Turn this phone into the attendance phone of one site.
 
 - You are signed out of your own account, so that nobody can open it from this phone.
 - The head turn stops people from holding up a photograph. If it is not seen twice, the punch goes to Uncertain matches.
+
+### Registered phones
+
+Lists shared phones you have access to. Press a row to open it.
 
 ### Cameras
 
@@ -68,106 +241,34 @@ Punches where the phone or a camera was not sure who it was.
 
 - Decide the same day, while people remember.
 
-### Roster
+### Registered faces
 
-Who works which shift on which day.
+Lists face registrations you have access to. Press a row to open it.
 
-1. Press a cell to change one day for one person.
-2. Use a rotation plan for shifts that repeat.
-3. Look for night shifts, which are shaded.
+## Performance and growth: Learning
 
-**Good to know**
-
-- A change after the day is frozen for payroll is not possible. Use a correction.
-
-### Approvals
-
-Every request that waits for your decision, whatever its kind.
-
-1. Read the summary. Open the full record if you need more.
-2. Approve, or send it back with a comment so that the person can change it.
-3. Choose several and approve them together.
-
-**Good to know**
-
-- “Send back” lets the person correct the request. “Reject” ends it.
-- Requests with a number to fill in, such as an approved amount, must be decided one at a time.
-
-## Workers
-
-### Workers
-
-One record for each person.
-
-1. Search by name or code.
-2. Add a person, or import a list.
-3. For somebody who worked here before, open the old record and press “Rehire”.
-
-**Good to know**
-
-- Adding a returning person as new loses the link to their history.
-
-### Attendance
-
-Lists attendance you have access to. Press a row to open it.
-
-### Fix a missed punch
-
-Lists attendance corrections you have access to. Press a row to open it.
-
-### Leave
-
-Lists leave requests you have access to. Press a row to open it.
-
-### Overtime
-
-Lists overtime you have access to. Press a row to open it.
-
-### Contract workers
-
-Lists worker deployments you have access to. Press a row to open it.
-
-### Safety equipment and assets
-
-Lists asset allocations you have access to. Press a row to open it.
-
-### Safety training
+### Training
 
 Lists training enrolments you have access to. Press a row to open it.
 
-## Insight
+### Sessions
 
-### Dashboards
+Lists training sessions you have access to. Press a row to open it.
 
-Charts and numbers by subject.
+## Performance and growth: Careers and awards
 
-1. Choose a dashboard, then a company, site or month.
-2. Press “Show table” for the exact numbers.
-3. Press a number to open the records behind it.
+### Awards
 
-**Good to know**
+Lists awards and nominations you have access to. Press a row to open it.
 
-- Small groups are shown as “Other”, so that nobody can be recognised.
+## Contract workers: Contractors
 
-### Reports
+### Work orders
 
-Ready reports, and your own.
+Lists work orders you have access to. Press a row to open it.
 
-1. Open a report, or build one from any kind of record you have access to.
-2. Add filters, groups and totals.
-3. Save it, download it, or send it by email on a schedule.
+## Contract workers: Workers and bills
 
-**Good to know**
+### Workers at sites
 
-- Someone else who opens your report sees only their own records, so totals can differ.
-
-### Tasks
-
-Checklist work given to you, such as joining and clearance steps.
-
-1. Open a task to read what is needed.
-2. Mark it done, or skip it with a reason.
-
-**Good to know**
-
-- A clearance task stops a final settlement until it is done.
+Lists worker deployments you have access to. Press a row to open it.

@@ -62,7 +62,7 @@ class HeadcountPlans(Resource):
     key, module, model = "headcount-plans", "planning", m.HeadcountPlan
     label, label_plural = "Manpower plan line", "Manpower plan"
     help = "Approved headcount and budget by site, department and designation. The difference from actual headcount shows vacancies and excess."
-    company_path, site_path = "company", "site"
+    company_path, site_path, department_path = "company", "site", "department"
     list_fields = ("year", "site", "department", "designation", "approved", "actual", "variance", "status")
     filters = ("year", "company", "site", "department", "status")
     search = ("site__name", "department__name", "designation__name")

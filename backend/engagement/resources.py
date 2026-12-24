@@ -41,8 +41,8 @@ class ForAudience(Resource):
     def restrict(self, qs, access, action):
         if access.beyond_own(self, action):
             if access.can(self, "create") and not access.has_role("hr_head"):
-                companies = [c for a in access.assignments if a["key"] == "hr_exec" for c in a["companies"]]
-                every = any(a["all"] for a in access.assignments if a["key"] == "hr_exec")
+                companies = [c for a in access.assignments if a["key"] in ("hr_exec", "hr_admin") for c in a["companies"]]
+                every = any(a["all"] for a in access.assignments if a["key"] in ("hr_exec", "hr_admin"))
                 return qs if every else qs.filter(Q(companies__isnull=True) | Q(companies__in=companies)).distinct()
             return qs
         emp = access.user.employee

@@ -98,7 +98,7 @@ class Role(Base):
         ordering = ["id"]
 
 
-SCOPES = [("own", "Own records"), ("team", "Direct and indirect reports"), ("site", "Assigned sites"),
+SCOPES = [("own", "Own records"), ("direct", "Direct reports only"), ("team", "Direct and indirect reports"), ("department", "Departments they head"), ("site", "Assigned sites"),
           ("scope", "Assigned companies and sites"), ("all", "Everything")]
 
 

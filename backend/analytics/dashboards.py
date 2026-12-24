@@ -9,7 +9,7 @@ from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.access import EVERY, Access, pseudo
+from core.access import EVERY, LED, Access, pseudo
 from core.dates import DAY, add_months, tax_year
 from core.errors import Problem
 from core.views_auth import docs
@@ -23,7 +23,7 @@ DASHBOARDS: dict = {}
 
 
 def dashboard(key, label, **grants):
-    pseudo(f"dashboard.{key}", f"{label} dashboard", "analytics", **{"hr_head": "all:v", "management": "all:v", **grants})
+    pseudo(f"dashboard.{key}", f"{label} dashboard", "analytics", **{"hr_head": "all:v", "management": "scope:v", **grants})
 
     def wrap(fn):
         DASHBOARDS[key] = (label, fn)
@@ -456,8 +456,8 @@ def scope_of(request, perm):
     if not access.can(perm):
         raise Problem("You do not have permission to see this dashboard.", code=403)
     scopes = {s for s, _ in access.grants[(perm, "view")]}
-    if scopes <= {"team", "own"}:
-        team = access.team_ids
+    if scopes <= {*LED, "own"}:
+        team = sorted({pk for s in scopes if s in LED for pk in access.people_ids(s)})
 
     def q(company, site):
         if team is not None:

@@ -15,7 +15,7 @@ from seed import guides, rules, story, system
 OUR = [a for a in apps.get_app_configs() if a.path.startswith(str(settings.BASE_DIR))]
 MADE = "<!-- Made by `python manage.py make_docs`. Change the code, not this file. -->\n\n"
 WHO = {k: (n, d) for k, n, d, *_ in access.ROLES}
-SCOPE = {"own": "own", "team": "team", "site": "site", "scope": "assigned", "all": "all"}
+SCOPE = {"own": "own", "direct": "direct", "department": "department", "team": "team", "site": "site", "scope": "assigned", "all": "all"}
 
 
 def cell(v):
@@ -46,6 +46,7 @@ class Command(BaseCommand):
         self.dictionary()
         self.matrix()
         self.approvals()
+        self.menu_map()
         self.user_guides()
         self.rules()
         self.demo()
@@ -86,7 +87,7 @@ class Command(BaseCommand):
         letters = {v: k for k, v in access.ACTIONS.items()}
         out = ["# Permission matrix\n", MADE, "These are the starting permissions. An administrator changes them under Permissions; the server checks every request against the current ones.\n",
                "**Actions:** " + ", ".join(f"{k} {v}" for k, v in access.ACTIONS.items()) + ".\n",
-               "**Reach:** own = own records; team = direct and indirect reports; site = assigned sites; assigned = assigned companies and sites; all = the whole group.\n",
+               "**Reach:** own = own records; direct = only people who report straight to them; department = the departments they head; team = direct and indirect reports; site = assigned sites; assigned = assigned companies and sites; all = the whole group.\n",
                table(["Role", "What it is for"], [[n, d] for n, d in WHO.values()])]
         by: dict = {k: {} for k in WHO}
         grants = {r.key: r.grants for r in REGISTRY.values()} | {k: p["grants"] for k, p in access.PSEUDO.items()}
@@ -143,6 +144,28 @@ class Command(BaseCommand):
         rows = [(i, WHO[story.PEOPLE[who][0]][0], f"**{title}.** {say}", do) for i, (who, title, say, do, *_) in enumerate(story.STEPS, 1)]
         path.write_text(text[:text.index(a) + len(a)] + table(["", "You are", "Say", "Do"], rows) + text[text.index(b):])
 
+    def sections(self, role):
+        """The screens of one role as `Main group: subgroup`, in the order of the menu."""
+        return [(s["section"] if s["section"] == g["name"] else f"{s['section']}: {g['name']}", [(i["label"], i["url"]) for i in g["items"]]) for s in menus.tree(role, menus.by_default(role)) for g in s["groups"]]
+
+    def menu_map(self):
+        """Every main group, subgroup and screen, with the roles that find it in their menu."""
+        found: dict = {}
+        for role in WHO:
+            for s in menus.tree(role, menus.by_default(role)):
+                for g in s["groups"]:
+                    for i in g["items"]:
+                        found.setdefault(s["section"], {}).setdefault(g["name"], {}).setdefault((i["url"], "Home" if i["url"] == "/" else i["label"]), []).append(WHO[role][0])
+        order: dict = {s: [g for g, _ in groups] for s, _, groups in [*menus.TREE, *menus.EMPLOYEE, *menus.CANDIDATE][::-1]}
+        rank = [s for s, *_ in menus.TREE]
+        found = dict(sorted(found.items(), key=lambda x: rank.index(x[0]) if x[0] in rank else len(rank)))
+        found = {s: dict(sorted(groups.items(), key=lambda x: order[s].index(x[0]) if x[0] in order[s] else len(order[s]))) for s, groups in found.items()}
+        out = ["# Menus\n", MADE, "Main groups, their subgroups and screens. A person sees only the screens that their role can use; empty groups are left out. Everybody who works in the group also has “My own” with their own attendance, leave, pay and records.\n"]
+        for section, groups in found.items():
+            out.append(f"## {section}\n")
+            out.append(table(["Subgroup", "Screen", "Who has it"], [[name if n == 0 else "", label, ", ".join(roles)] for name, items in groups.items() for n, ((_, label), roles) in enumerate(items.items())]))
+        self.save("MENUS.md", "\n".join(out))
+
     def user_guides(self):
         index = []
         for role, (name, about) in WHO.items():
@@ -151,9 +174,9 @@ class Command(BaseCommand):
                 out.append("## First steps\n\n" + "\n".join(f"- {t[1]}" for t in menus.SETUP[role]) + "\n")
             mine = {g["screen"]: g for g in guides.GUIDES if not g["role"]} | {g["screen"]: g for g in guides.GUIDES if g["role"] == role}
             done = set()
-            for group, items in menus.MENUS[role]:
-                out.append(f"## {group}\n")
-                for label, path, _, _ in items:
+            for heading, items in self.sections(role):
+                out.append(f"## {heading}\n")
+                for label, path in items:
                     screen = f"home/{role}" if path == "/" else path.split("?")[0].strip("/").removeprefix("r/")
                     g = mine.get(screen) or mine.get("r/" + screen)
                     out.append(f"### {label}\n")

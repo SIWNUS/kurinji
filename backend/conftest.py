@@ -98,7 +98,7 @@ def demo_data(django_db_setup):
     """The invented group, in the practice test database."""
 
 
-ROLES = ["employee", "manager", "recruiter", "hr_exec", "payroll", "hr_head", "management", "site_supervisor", "sysadmin", "candidate"]
+ROLES = ["employee", "team_lead", "manager", "dept_head", "recruiter", "hr_exec", "hr_admin", "payroll", "hr_head", "management", "chief", "site_supervisor", "sysadmin", "candidate"]
 
 
 @pytest.fixture
@@ -191,7 +191,7 @@ class World:
         self.n += 1
         u = User.objects.create_user(username=username or f"u{self.n}", full_name=employee.name if employee else f"User {self.n}", password="pass", employee=employee)
         for key in roles or ("employee",):
-            r = UserRole.objects.create(user=u, role=Role.objects.get(key=key), all_companies=everywhere or key in ("hr_head", "management"))
+            r = UserRole.objects.create(user=u, role=Role.objects.get(key=key), all_companies=everywhere or key in ("hr_head", "chief") or (key == "management" and not companies and not sites))
             r.companies.set(companies or [])
             r.sites.set(sites or [])
         return u

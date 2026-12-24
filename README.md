@@ -71,6 +71,7 @@ With `DEBUG=1` and no Redis, background work runs at once, and mail is printed i
 | [Feature list](docs/FEATURES.csv) | Every feature with screen, API, roles, status and test |
 | [Architecture](docs/ARCHITECTURE.md) and [data dictionary](docs/DATA_DICTIONARY.md) | Developers |
 | [Approval matrix](docs/APPROVAL_MATRIX.md) | HR, approvers, auditors |
+| [Menus](docs/MENUS.md) | Everybody |
 | [Permission matrix](docs/PERMISSION_MATRIX.md) | Administrators, auditors |
 | [Demo](docs/DEMO.md) | Whoever shows the product |
 | [Deployment](docs/DEPLOYMENT.md) | Whoever runs the server |

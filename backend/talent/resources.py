@@ -15,7 +15,7 @@ class Requisitions(Resource):
     key, module, model, workflow = "requisitions", "planning", m.Requisition, "requisition"
     label, label_plural = "Manpower requisition", "Manpower requisitions"
     help = "Ask for a new or replacement position. When it is approved, a job is created for the recruiter."
-    company_path, site_path, own_path = "company", "site", "created_by"
+    company_path, site_path, department_path, own_path = "company", "site", "department", "created_by"
     list_fields = ("title", "site", "department", "openings", "reason", "needed_by", "status")
     filters, search, date_field = ("company", "site", "department", "status", "reason"), ("title",), "needed_by"
     grants = {"manager": "own:vc", "recruiter": "all:v", "hr_exec": "scope:vcx", "hr_head": "all:vcx"}

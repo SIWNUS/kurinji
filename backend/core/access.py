@@ -11,7 +11,9 @@ from django.db import connections
 from django.db.models import Q
 
 from .db import current_db
+from .resources_roles import registered
 
+LED = ("direct", "team", "department")  # scopes that follow who leads whom
 ACTIONS = {"v": "view", "c": "create", "u": "update", "d": "delete", "a": "approve", "x": "export", "i": "import", "p": "process"}
 FIELD_CLASSES = {
     "salary": "Salary and payments", "bank": "Bank details", "identity": "PAN, UAN and statutory numbers",
@@ -21,12 +23,16 @@ FIELD_CLASSES = {
 
 ROLES = [
     ("employee", "Employee", "Their own records and the directory"),
+    ("team_lead", "Team lead", "Only the people who report straight to them: today's work, requests and skills"),
     ("manager", "Manager", "Direct and indirect reports, without salary, bank or ID data"),
+    ("dept_head", "Department head", "Everybody in the departments they head, without salary, bank or ID data"),
     ("recruiter", "Recruiter", "Jobs, candidates, interviews and offers"),
     ("hr_exec", "HR executive", "Employees in their assigned companies and sites"),
+    ("hr_admin", "HR admin", "Papers, rules, set-up and services of HR, without pay, cases, ratings or hiring decisions"),
     ("payroll", "Payroll and finance", "Pay, statutory, claims, loans and settlements"),
     ("hr_head", "HR head", "Everything in HR, including restricted cases"),
-    ("management", "Management", "Totals and trends, without personal details"),
+    ("management", "Management", "Totals and trends of the companies given to them, without personal details"),
+    ("chief", "CEO and COO", "The whole group, company against company, without personal details"),
     ("site_supervisor", "Site supervisor", "Workers at their own site"),
     ("sysadmin", "System admin", "Users, settings and integrations only"),
     ("candidate", "Candidate", "Only their own application"),
@@ -36,7 +42,7 @@ PSEUDO: dict[str, dict] = {}
 
 
 def pseudo(key, label, module, **grants):
-    PSEUDO[key] = {"key": key, "label": label, "module": module, "grants": grants}
+    PSEUDO[key] = {"key": key, "label": label, "module": module, "grants": registered(key, grants)}
 
 
 pseudo("field.salary", FIELD_CLASSES["salary"], "Sensitive fields", payroll="scope:v", hr_head="all:v")
@@ -123,6 +129,47 @@ class Access:
     def team_ids(self):
         return subordinate_ids(self.employee_id)
 
+    @cached_property
+    def direct_ids(self):
+        from people.models import Employee
+
+        return list(Employee.objects.filter(manager=self.employee_id).values_list("pk", flat=True)) if self.employee_id else []
+
+    @cached_property
+    def headed(self):
+        """The departments this person heads, with the ones below them."""
+        from org.models import Department
+
+        found = set(Department.objects.filter(head=self.employee_id).values_list("pk", flat=True)) if self.employee_id else set()
+        new = found
+        while new:
+            new = set(Department.objects.filter(parent__in=new).values_list("pk", flat=True)) - found
+            found |= new
+        return sorted(found)
+
+    @cached_property
+    def department_ids(self):
+        """People of those departments. Somebody above the head, who may sit in the same department, is left out."""
+        from people.models import Employee
+
+        if not self.headed:
+            return []
+        above, at = set(self.own_ids), self.employee_id
+        while at:
+            at = Employee.objects.filter(pk=at).values_list("manager", flat=True).first()
+            if at in above:
+                break
+            above.add(at)
+        return list(Employee.objects.filter(department__in=self.headed).exclude(pk__in=above - {None}).values_list("pk", flat=True))
+
+    def people_ids(self, scope):
+        return {"direct": self.direct_ids, "team": self.team_ids, "department": self.department_ids}[scope]
+
+    @cached_property
+    def led_ids(self):
+        """Everybody this person leads in one of their roles."""
+        return sorted({*self.team_ids, *(self.department_ids if self.has_role("dept_head") else [])})
+
     def can(self, resource, action="view"):
         return bool(self.grants.get((getattr(resource, "key", resource), action)))
 
@@ -157,8 +204,12 @@ class Access:
             return r.own_q(self)
         emp = r.emp_path
         prefix = "" if emp in (None, "") else f"{emp}__"
-        if scope == "team":
-            return Q(**{f"{emp or 'pk'}__in": self.team_ids}) if emp is not None else (EVERY if not r.is_scoped else none)
+        if scope in LED:
+            if emp is not None:
+                return Q(**{f"{emp or 'pk'}__in": self.people_ids(scope)})
+            if scope == "department" and r.department_path:
+                return Q(**{f"{r.department_path}__in": self.headed})
+            return EVERY if not r.is_scoped else none
         company = r.company_path or (f"{prefix}company" if emp is not None else None)
         site = r.site_path or (f"{prefix}site" if emp is not None else None)
         if not company and not site:

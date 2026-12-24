@@ -14,7 +14,7 @@ from . import demo_text as T
 from . import exams
 
 D, IST = datetime.date, "Asia/Kolkata"
-ROLES = {"employee": "Employee", "manager": "Manager", "recruiter": "Recruiter", "hr_exec": "HR executive", "payroll": "Payroll", "payroll2": "Payroll checker", "hr_head": "HR head", "management": "Management", "site_supervisor": "Site supervisor", "sysadmin": "System admin", "candidate": "Candidate"}
+ROLES = {"employee": "Employee", "team_lead": "Team lead", "manager": "Manager", "dept_head": "Department head", "recruiter": "Recruiter", "hr_exec": "HR executive", "hr_admin": "HR admin", "payroll": "Payroll", "payroll2": "Payroll checker", "hr_head": "HR head", "management": "Management", "chief": "CEO", "site_supervisor": "Site supervisor", "sysadmin": "System admin", "candidate": "Candidate"}
 FIXED = [(1, 26, "Republic Day"), (5, 1, "May Day"), (8, 15, "Independence Day"), (10, 2, "Gandhi Jayanti"), (12, 25, "Christmas")]
 LOCAL = {"TN": [(1, 15, "Pongal"), (4, 14, "Tamil New Year")], "KA": [(11, 1, "Kannada Rajyotsava")], "MH": [(5, 1, "Maharashtra Day"), (2, 19, "Shivaji Jayanti")], "TS": [(6, 2, "Telangana Formation Day")]}
 
@@ -269,7 +269,7 @@ class Demo:
 
         roles = {r.key: r for r in Role.objects.all()}
         special = {"employee": self.team[0], "manager": self.site_mgr["CBE"], "recruiter": self.staff["recruiter"][0], "hr_exec": self.staff["hr_exec"][0], "payroll": self.staff["payroll"][0], "payroll2": self.staff["payroll"][1],
-                   "hr_head": self.heads["HR"], "management": self.ceo, "site_supervisor": self.sups["CBE"][0], "sysadmin": self.staff["sysadmin"][0]}
+                   "hr_head": self.heads["HR"], "management": self.heads["PROJ"], "chief": self.ceo, "dept_head": self.heads["PROD"], "team_lead": self.sups["HSR"][-1], "hr_admin": self.staff["hr_exec"][1], "site_supervisor": self.sups["CBE"][0], "sysadmin": self.staff["sysadmin"][0]}
         names = {e.pk: k for k, e in special.items()}
         secret, none = make_password(self.password), make_password(None)
         users = []
@@ -283,21 +283,29 @@ class Demo:
             if u.employee_id in names:
                 self.users[names[u.employee_id]] = u
         bosses = {e.manager_id for e in self.everyone if e.manager_id}
-        links = [UserRole(user=u, role=roles["employee"]) for u in users] + [UserRole(user=u, role=roles["manager"]) for u in users if u.employee_id in bosses and u.employee_id != self.ceo.pk]  # the management demo shows totals only
+        links = [UserRole(user=u, role=roles["employee"]) for u in users] + [
+            UserRole(user=u, role=roles["team_lead" if u.employee.designation_id == self.desig["SUP"].pk else "manager"]) for u in users if u.employee_id in bosses and u.employee_id not in (self.ceo.pk, self.heads["PROJ"].pk)]  # these two see totals only
         UserRole.objects.bulk_create(links, batch_size=1000)
 
-        def give(e, role, everywhere=False, sites=()):
+        def give(e, role, everywhere=False, sites=(), companies=()):
             u = next(x for x in users if x.employee_id == e.pk)
             r = UserRole.objects.create(user=u, role=roles[role], all_companies=everywhere)
             r.sites.set(sites)
+            r.companies.set(companies)
 
         for k in ("hr_exec", "recruiter", "payroll", "sysadmin"):
             for e in self.staff[k]:
-                give(e, k, True)
+                give(e, "hr_admin" if e == special["hr_admin"] else k, True)
         give(self.heads["HR"], "hr_head", True)
-        give(self.ceo, "management", True)
+        give(self.ceo, "chief", True)
+        give(self.heads["PROJ"], "management", companies=[self.co["VIN"]])
+        for d, e in self.heads.items():
+            if d not in ("HR", "PROJ"):
+                give(e, "dept_head")
         for s, people in self.sups.items():
             for e in people:
+                if e == special["team_lead"]:
+                    continue
                 give(e, "site_supervisor", sites=[self.site[s]])
         if self.prefix == "practice.":
             SetupTask.objects.bulk_create([SetupTask(user=u, key="tour", done_at=timezone.now()) for u in self.users.values()])
@@ -345,9 +353,12 @@ class Demo:
         self.loan_types = [LoanType.objects.create(name="Salary advance", kind="advance", max_months_pay=1, max_instalments=3), LoanType.objects.create(name="Personal loan", kind="loan", interest_percent=6, max_months_pay=4, max_instalments=24, min_service_months=12)]
         self.claim_types = [ClaimType.objects.create(name=n, needs_bill=b) for n, b in [("Local travel", False), ("Hotel", True), ("Food while travelling", True), ("Phone and internet", True)]]
         ClaimLimit.objects.create(claim_type=self.claim_types[0], per_month=3000)
-        med = BenefitScheme.objects.create(name="Group medical cover", kind="medical_insurance", provider="Sample Insurance", start=self.first, renews_on=self.today + DAY * 40, cover_amount=300000, employer_cost=450, covers_dependants=True)
+        med = BenefitScheme.objects.create(name="Group medical cover", kind="medical_insurance", provider="Sample Insurance", start=self.first, renews_on=self.today + DAY * 40, cover_amount=300000, employer_cost=450, covers_dependants=True, policy_number="GMC-DEMO-2041",
+                                           helpline="1800-000-0000", claim_help="Show the insurance card at the hospital desk before treatment.\nIn an emergency, tell the helpline within 24 hours.\nIf you paid yourself, send the bills under Medical claims within 30 days.")
+        safe = BenefitScheme.objects.create(name="Accident cover", kind="accident_insurance", provider="Sample Insurance", start=self.first, renews_on=self.today + DAY * 210, cover_amount=1000000, employer_cost=60, policy_number="GPA-DEMO-118", helpline="1800-000-0000",
+                                            claim_help="Tell your supervisor about the accident on the same day.\nHR sends the claim for you.")
         BenefitScheme.objects.create(name="Site canteen", kind="canteen", employer_cost=600)
-        BenefitEnrolment.objects.bulk_create([BenefitEnrolment(employee=e, scheme=med, start=max(e.joined_on, self.first)) for e in self.everyone if e.category.code == "STAFF" and e.status == "active"], batch_size=1000)
+        BenefitEnrolment.objects.bulk_create([BenefitEnrolment(employee=e, scheme=s, start=max(e.joined_on, self.first), member_number=f"{no}-{e.pk:05d}") for s, no in ((med, "M"), (safe, "A")) for e in self.everyone if e.category.code == "STAFF" and e.status == "active"], batch_size=1000)
 
     def history(self):
         """Opening leave, crews on rotation, and loans that were already running."""
@@ -447,7 +458,7 @@ class Demo:
 
     def work(self):
         from org.models import HeadcountPlan
-        from payroll.models import Claim, EmployeeSalary, Loan, TaxDeclaration, TravelRequest
+        from payroll.models import BenefitEnrolment, Claim, EmployeeSalary, Loan, MedicalClaim, TaxDeclaration, TravelRequest
         from people.models import Asset, AssetAllocation, Contract, EmergencyContact, EmployeeDocument, FamilyMember, Movement, ProbationReview
         from workforce.models import AttendanceDay, LeaveRequest, OutdoorRequest, OvertimeRequest, Regularisation
 
@@ -496,7 +507,12 @@ class Demo:
                 docs += [EmployeeDocument(employee=e, type=kinds["AADHAAR"], number_last4=f"{r.randrange(10000):04d}", status="verified"), EmployeeDocument(employee=e, type=kinds["MEDICAL"], expires_on=t + DAY * r.randrange(-20, 700), status="verified")]
         EmployeeDocument.objects.bulk_create(docs, batch_size=1000)
         EmergencyContact.objects.bulk_create([EmergencyContact(employee=e, name=f"Contact of {e.first_name}", relation="Spouse" if e.marital_status == "married" else "Parent", phone=f"91000{e.pk:05d}") for e in self.everyone], batch_size=1000)
-        FamilyMember.objects.create(employee=me, name="Family member", relation="spouse", dependent=True)
+        spouse = FamilyMember.objects.create(employee=me, name="Kavin", relation="spouse", dependent=True)
+        FamilyMember.objects.create(employee=me, name="Nila", relation="child", dependent=True)
+        medical = BenefitEnrolment.objects.filter(employee=me, scheme__kind="medical_insurance").first()
+        if medical:
+            medical.dependants.add(spouse)  # the child is not on the policy yet, so the first screen says so
+            MedicalClaim.objects.create(enrolment=medical, employee=me, patient=spouse.name, hospital="Example Hospital", treated_on=t - DAY * 12, amount=8400, status="with_insurer")
         laptops = [e for e in self.everyone if e.pay_cycle.code == "CORP" and e.status == "active"]
         assets = Asset.objects.bulk_create([Asset(tag=f"LT-{i:04d}", name="Laptop", kind="laptop", value=52000, company=e.company, site=e.site, status="allocated") for i, e in enumerate(laptops, 1)])
         AssetAllocation.objects.bulk_create([AssetAllocation(employee=e, asset=a, issued_on=max(e.joined_on, self.first), acknowledged_at=timezone.now()) for e, a in zip(laptops, assets)])

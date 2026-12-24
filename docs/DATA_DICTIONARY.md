@@ -100,7 +100,7 @@ Table `core_rolepermission`.
 | `role` | link to Role | yes |  |
 | `resource` | char (80) | yes |  |
 | `action` | char (20) | yes |  |
-| `scope` | char (10) | yes | One of: own, team, site, scope, all |
+| `scope` | char (10) | yes | One of: own, direct, team, department, site, scope, all |
 
 ### UserRole
 
@@ -2218,6 +2218,7 @@ erDiagram
   Company |o--o{ BenefitScheme : company
   Employee ||--o{ BenefitEnrolment : employee
   BenefitScheme ||--o{ BenefitEnrolment : scheme
+  Document |o--o{ BenefitEnrolment : card
   BenefitEnrolment ||--o{ MedicalClaim : enrolment
   Employee ||--o{ MedicalClaim : employee
   Document |o--o{ MedicalClaim : bill
@@ -2657,6 +2658,8 @@ Table `payroll_benefitscheme`, address `/api/r/benefit-schemes/`.
 | `eligibility` | json |  | Conditions on the employee. |
 | `covers_dependants` | boolean |  |  |
 | `capacity` | positiveinteger |  | Seats or rooms. 0 means no limit. |
+| `helpline` | char (60) |  | The number people call at the hospital. Shown on their first screen. |
+| `claim_help` | text |  | One step on each line. Shown on the first screen of everybody who is covered. |
 | `active` | boolean |  |  |
 
 ### BenefitEnrolment
@@ -2671,6 +2674,7 @@ Table `payroll_benefitenrolment`, address `/api/r/benefit-enrolments/`.
 | `end` | date |  |  |
 | `member_number` | char (60) |  |  |
 | `detail` | char (200) |  | Route and stop, room number, or size issued. |
+| `card` | link to Document |  | The person can open it from their first screen. |
 | `dependants` | list of FamilyMember |  |  |
 
 ### MedicalClaim
