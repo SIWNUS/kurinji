@@ -7,7 +7,9 @@ test("the guided demo opens every screen as the right person", async ({ page }) 
   await page.goto(url);
   await expect(page.locator("[name=password]")).toHaveCount(0);
   await page.getByRole("button", { name: "Start the guided demo" }).click();
-  const card = page.getByRole("complementary", { name: "Guided demo" }), { steps, people } = await page.evaluate(async () => (await fetch("/api/auth/demo/")).json());
+  const card = page.getByRole("complementary", { name: "Guided demo" });
+  await expect(card).toContainText("1 of"); // the page has changed over by now
+  const { steps, people } = await page.evaluate(async () => (await fetch("/api/auth/demo/")).json());
   expect(steps.length).toBeGreaterThan(10);
   for (const [i, s] of steps.entries()) {
     await expect(card).toContainText(`${i + 1} of ${steps.length}`);
@@ -34,4 +36,24 @@ test("a visitor picks a person on a phone, and can still use a password", async 
   await p.getByRole("button", { name: /^Manager/ }).click();
   await expect(p.locator("#main h1")).toHaveText("My team");
   expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});
+
+test("the recruiter sees who has real projects and turns somebody down", async ({ page }) => {
+  page.on("pageerror", (e) => { throw e; });
+  await page.goto(url);
+  await page.getByRole("button", { name: /^Recruiter/ }).click();
+  await expect(page.locator("#main h1")).toBeVisible();
+  await page.goto(`${url}/pipeline?advice=turn_down&sort=score`);
+  await expect(page.locator(".deal")).toHaveCount(2);
+  await page.getByRole("link", { name: "Ritika Bansal" }).click();
+  await expect(page.locator("#main")).toContainText("was looked at 3 times");
+  await expect(page.locator("#main")).toContainText("Built the stock app with Python and Django.");
+  await page.getByRole("button", { name: "Turn down" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Turn down" }).click();
+  await expect(page.getByText("Turned down. The candidate gets an email.")).toBeVisible();
+  await page.goto(`${url}/pipeline?advice=turn_down`);
+  await expect(page.getByRole("region", { name: "Rejected" })).toContainText("Ritika Bansal");
+  await page.goto(`${url}/r/jobs`);
+  await page.getByRole("link", { name: "Web developer" }).first().click();
+  await expect(page.locator("#main")).toContainText("Where it is listed");
 });

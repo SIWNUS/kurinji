@@ -56,6 +56,25 @@ def retry_connectors():
 
 
 @shared_task
+def screen(application_id):
+    from talent import screening
+    from talent.models import Application
+
+    app = Application.objects.select_related("candidate", "job").filter(pk=application_id).first()
+    if app:
+        with acting(source="schedule"):
+            screening.run(app)
+
+
+@shared_task
+def check_links():
+    from talent.screening import run_due
+
+    with acting(source="schedule"):
+        return run_due()
+
+
+@shared_task
 def deliver_later(connector_id, operation, payload):
     from .connectors import deliver
     from .models import Connector

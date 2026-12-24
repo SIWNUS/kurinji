@@ -178,14 +178,31 @@ class ParseResume(APIView):
 
 
 class Match(APIView):
-    @docs("candidate_match", "How an applicant fits the written requirements", {"application": s.IntegerField()}, tag="AI")
-    def post(self, request):
+    """The saved check of one application. Pressing the button looks at everything again."""
+
+    def app(self, request, pk):
         a = Access.of(request.user)
-        app = a.filter(REGISTRY["applications"]).select_related("candidate", "job").filter(pk=request.data.get("application") or 0).first()
+        app = a.filter(REGISTRY["applications"]).select_related("candidate", "job").filter(pk=pk if str(pk).isdigit() else 0).first()
         if not app or not a.beyond_own("applications", "view"):
             raise Http404
+        return app
+
+    @docs("candidate_check", "What the resume check found for one applicant", tag="AI")
+    def get(self, request):
+        from talent import screening
+        from talent.models import Screening
+
+        return Response({"check": screening.show(Screening.objects.filter(application=self.app(request, request.GET.get("application"))).first())})
+
+    @docs("candidate_match", "Check an applicant again: requirements, form against resume, and links", {"application": s.IntegerField()}, tag="AI")
+    def post(self, request):
+        from talent import screening
+
+        app = self.app(request, request.data.get("application"))
+        if not Access.of(request.user).can("applications", "process"):
+            raise Problem("You do not have permission to check applicants.", code=403)
         audit.note("candidate match", str(app), model="talent.Application", object_id=app.pk)
-        return Response(features.match(request.user, app))
+        return Response({"check": screening.show(screening.run(app, request.user))})
 
 
 class PlainReport(APIView):

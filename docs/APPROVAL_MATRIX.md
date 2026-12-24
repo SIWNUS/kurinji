@@ -11,7 +11,7 @@ Steps run from left to right. The hours are the time limit of the step.
 |---|---|---|---|---|
 | Manpower requisition | Department head (48 h) | HR executive (48 h) | Payroll and finance (48 h) | Management (120 h) |
 | Headcount plan | HR head (72 h) | Management (120 h) | – | – |
-| Job offer | HR head (24 h) | – | – | – |
+| Job offer | HR head (24 h) | Management, only if over budget above 0 (48 h) | – | – |
 | Profile correction | HR executive (72 h) | – | – | – |
 | Employee movement | Manager (48 h) | HR head (72 h) | – | – |
 | Probation review | HR executive (72 h) | – | – | – |

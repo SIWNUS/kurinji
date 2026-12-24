@@ -34,6 +34,55 @@ def move(app, stage, user, note=""):
     return app
 
 
+def plan_room(req):
+    """Positions left in the approved manpower plan, or None when no plan covers this site, department and job."""
+    from django.db.models import Sum
+
+    from core.dates import tax_year
+    from org.models import HeadcountPlan
+    from people.models import Employee
+
+    here = {"site": req.site_id, "department": req.department_id, "designation": req.designation_id}
+    plan = HeadcountPlan.objects.filter(**here, year=tax_year(timezone.localdate()), status="approved").aggregate(n=Sum("approved"))["n"]
+    if plan is None:
+        return None
+    people = Employee.objects.filter(**here, status__in=["pre_joining", "active", "on_notice"]).count()
+    # A replacement fills a place that is already counted. Other requests hold their places until somebody joins.
+    asked = Requisition.objects.filter(**here, status__in=["pending", "approved"]).exclude(reason="replacement").exclude(pk=req.pk).prefetch_related("jobs__applications")
+    held = 0
+    for q in asked:
+        jobs = q.jobs.all()
+        if q.status == "approved" and jobs and all(j.status in ("filled", "closed") for j in jobs):
+            continue
+        held += max(0, q.openings - sum(1 for j in jobs for a in j.applications.all() if a.stage == "hired"))
+    return {"approved": plan, "people": people, "held": held, "left": plan - people - held}
+
+
+def check_plan(req):
+    if req.reason == "replacement":
+        return
+    room = plan_room(req)
+    if room and req.openings > room["left"]:
+        raise Problem(f"The approved plan has {room['approved']} positions here. {room['people']} are filled and {room['held']} are already asked for, so {max(0, room['left'])} are left. Ask for fewer, or have the manpower plan raised first.", "openings")
+
+
+def plan_text(req):
+    if req.reason == "replacement":
+        return "Replacement, no extra position"
+    room = plan_room(req)
+    return f"{room['approved']} approved, {room['people']} filled, {room['held']} asked for" if room else "No approved plan covers this position"
+
+
+def over_budget(app, ctc):
+    budget = app.job.requisition.budget_ctc if app.job.requisition else 0
+    return max(Decimal(0), Decimal(ctc) - budget) if budget else Decimal(0)
+
+
+def check_interviewed(app):
+    if not app.interviews.filter(status="completed").exists():
+        raise Problem("Hold an interview first and mark it as completed. Then the candidate can be selected.", "stage", code=409)
+
+
 def open_position(req, user=None):
     """An approved requisition becomes a job, ready for the recruiter to publish."""
     job = req.jobs.first()
@@ -52,7 +101,7 @@ def requisition_approved(req, user):
     req.save()
 
 
-wf.workflow("requisition", "Manpower requisition", "requisitions", lambda o: {"Openings": o.openings, "Site": str(o.site), "Department": str(o.department), "Reason": o.get_reason_display(), "Needed by": str(o.needed_by or ""), "Justification": o.justification}, approved=requisition_approved)
+wf.workflow("requisition", "Manpower requisition", "requisitions", lambda o: {"Openings": o.openings, "Site": str(o.site), "Department": str(o.department), "Reason": o.get_reason_display(), "Needed by": str(o.needed_by or ""), "Manpower plan": plan_text(o), "Justification": o.justification}, approved=requisition_approved)
 event("requisition.approved", "A manpower requisition is approved", "/r/requisitions/{id}")
 event("application.moved", "A candidate moves to another stage", "/r/applications/{id}")
 event("offer.accepted", "A candidate accepts an offer", "/r/offers/{id}")
@@ -128,7 +177,7 @@ def respond(offer, accept, name, note="", ip=""):
         notify([offer.created_by], f"Offer {offer.response}: {offer.application.candidate}", note, f"/r/offers/{offer.pk}", "recruitment")
 
 
-wf.workflow("offer", "Job offer", "offers", lambda o: {"Candidate": str(o.application.candidate), "Job": str(o.application.job), "Yearly CTC": f"₹{o.annual_ctc:,.0f}", "Budget": f"₹{o.application.job.requisition.budget_ctc:,.0f}" if o.application.job.requisition else "", "Joining": o.joining_on.isoformat()}, approved=offer_approved)
+wf.workflow("offer", "Job offer", "offers", lambda o: {"Candidate": str(o.application.candidate), "Job": str(o.application.job), "Yearly CTC": f"₹{o.annual_ctc:,.0f}", "Budget": f"₹{o.application.job.requisition.budget_ctc:,.0f}" if o.application.job.requisition else "", "Above the budget": f"₹{o.over_budget:,.0f}" if o.over_budget else "", "Joining": o.joining_on.isoformat()}, approved=offer_approved)
 
 
 # ---------------------------------------------------------------- candidate accounts
@@ -164,6 +213,19 @@ def email_candidate(candidate, subject, body):
 
     if not in_practice() and not inside_only.get() and candidate.email:
         on_commit(lambda: send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [candidate.email], fail_silently=True))
+
+
+def answer_interview(interview, reply, note=""):
+    if interview.status != "scheduled":
+        raise Problem("This interview is no longer planned.", code=409)
+    if reply not in ("accepted", "declined", "other_time"):
+        raise Problem("Choose an answer.", "reply")
+    interview.reply, interview.reply_note, interview.replied_at = reply, note[:300], timezone.now()
+    interview.save()
+    said = {"accepted": "will come", "declined": "will not come", "other_time": "asks for another time"}[reply]
+    people = {u.pk: u for u in (interview.created_by, interview.application.job.recruiter) if u}
+    notify(list(people.values()), f"{interview.application.candidate} {said}: interview for {interview.application.job}", note[:300], f"/r/interviews/{interview.pk}", "recruitment")
+    return interview
 
 
 # ---------------------------------------------------------------- checklists

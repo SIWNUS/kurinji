@@ -72,3 +72,8 @@ One line each: what was unclear, and what was chosen.
 - Demo mode is a switch of the server (`DEMO_MODE`), off by default and not passed on by `compose.prod.yml`. It signs in only the named demo accounts, whatever is asked for.
 - The demo fills its own days, so that it never looks abandoned. A few people at the sites work on rest days for the same reason.
 - “Payroll cost against budget” uses the last month in which every run is finished, because half a payroll against a whole budget misleads.
+- The resume check gives advice and a score. It never rejects: a link can be down, or a repository private by mistake, so “Turn down” is one press by a person, with the reasons filled in.
+- A link counts as missing only after three failed looks: at once, after an hour, and a day later. A site that refuses programs (LinkedIn, robot tests, GitHub's hourly limit) is never held against anybody.
+- AI must quote the resume for each requirement. The server checks that the words are there and works out the score itself. Without AI only words are compared, and that part stops at 85.
+- The score is 70% fit with the job and 30% projects. A missing link limits it to 40. A project score is shown only if there are links, or if the job asks for proof of projects.
+- A request above the manpower plan is refused. If no plan covers the position, the approvers are told so. A replacement takes no extra place.

@@ -12,7 +12,9 @@ Everything here is built and tested against a stand-in. Nothing is shown as work
 | Public domain and HTTPS certificate | Careers site, Google for Jobs, installable app, push. | Deployment guide |
 | Indeed partner account | Job Sync. | Connectors |
 | LinkedIn partner approval | Job posting. LinkedIn states that it takes no new partners for this interface at present and points to Apply Connect. | Connectors |
-| Naukri or other partner APIs | Uses the configurable REST adapter. | Connectors |
+| Naukri: paid subscription and a Zwayam Amplify key from the Naukri account manager | Posting to Naukri. Uses the configurable REST adapter, to be filled in from the documents that come with the key. | Connectors |
+| Other boards' partner APIs | The same adapter. | Connectors |
+| GitHub token without permissions | Optional. More repository checks an hour. | Connectors |
 | Accounting system access | Posting of salary journals. | Connectors |
 | Single sign-on details | Optional company sign-in. | `.env` |
 | Certified liveness check | The built-in check (signs of a screen or paper, and a head turn on the shared phone) has no certification. If attendance fraud is a real risk, connect a service tested to ISO/IEC 30107-3. | `FACE_ADAPTER` in `workforce/faces.py` |

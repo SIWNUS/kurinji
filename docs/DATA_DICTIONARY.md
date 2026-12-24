@@ -1234,6 +1234,7 @@ erDiagram
   Candidate ||--o{ Application : candidate
   Application ||--o{ StageChange : application
   User |o--o{ StageChange : by
+  Application ||--o| Screening : application
   Application ||--o{ Interview : application
   Interview ||--o{ Scorecard : interview
   Employee ||--o{ Scorecard : interviewer
@@ -1313,6 +1314,8 @@ Table `talent_job`, address `/api/r/jobs/`. A posting. It comes from an approved
 | `show_salary` | boolean |  |  |
 | `internal` | boolean |  | Show on the internal job board. |
 | `external` | boolean |  | Show on the careers site and feeds. |
+| `needs_projects` | boolean |  | For software and design jobs. Without a working project link the project score is 0. |
+| `criteria` | json |  |  |
 | `status` | char (20) |  | One of: draft, open, on_hold, filled, closed |
 | `posted_on` | date |  |  |
 | `closes_on` | date |  |  |
@@ -1352,6 +1355,7 @@ Table `talent_candidate`, address `/api/r/candidates/`.
 | `qualifications` | text |  |  |
 | `resume` | link to Document |  |  |
 | `resume_text` | text |  |  |
+| `resume_links` | json |  |  |
 | `source` | char (20) |  | One of: careers_site, referral, agency, job_portal, direct, internal, import |
 | `agency` | link to Agency |  |  |
 | `referred_by` | link to Employee |  |  |
@@ -1373,6 +1377,8 @@ Table `talent_application`, address `/api/r/applications/`.
 | `stage_since` | datetime |  |  |
 | `applied_on` | date |  |  |
 | `cover_note` | text |  |  |
+| `channel` | char (60) |  | The site this application came through. |
+| `answers` | json |  |  |
 | `screening_note` | text |  |  |
 | `eligible` | boolean |  |  |
 | `rejection_reason` | char (30) |  | One of: not_eligible, skills, experience, salary, position_filled, failed_assessment, failed_verification, candidate_declined, other |
@@ -1393,6 +1399,27 @@ Table `talent_stagechange`.
 | `new` | char (20) | yes |  |
 | `note` | text |  |  |
 
+### Screening
+
+Table `talent_screening`. What the software found about one application. It advises. Only a person moves or rejects anybody.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `application` | link to Application | yes |  |
+| `status` | char (20) |  | One of: checking, done |
+| `score` | positivesmallinteger |  |  |
+| `match` | positivesmallinteger |  |  |
+| `proof` | positivesmallinteger |  |  |
+| `advice` | char (20) |  | One of: strong, possible, weak, look, turn_down |
+| `reasons` | json |  |  |
+| `requirements` | json |  |  |
+| `differences` | json |  |  |
+| `links` | json |  |  |
+| `by` | char (10) |  |  |
+| `note` | char (300) |  |  |
+| `checked_at` | datetime |  |  |
+| `next_check` | datetime |  |  |
+
 ### Interview
 
 Table `talent_interview`, address `/api/r/interviews/`. 
@@ -1406,6 +1433,9 @@ Table `talent_interview`, address `/api/r/interviews/`.
 | `mode` | char (20) |  | One of: in_person, video, phone |
 | `place` | char (250) |  | Room or meeting link. |
 | `status` | char (20) |  | One of: scheduled, completed, cancelled, no_show |
+| `reply` | char (20) |  | One of: waiting, accepted, declined, other_time |
+| `reply_note` | char (300) |  |  |
+| `replied_at` | datetime |  |  |
 | `panel` | list of Employee | yes |  |
 
 ### Scorecard
@@ -1467,6 +1497,7 @@ Table `talent_offer`, address `/api/r/offers/`.
 | `structure` | link to SalaryStructure | yes |  |
 | `annual_ctc` | decimal (14,2) |  |  |
 | `breakup` | json |  |  |
+| `over_budget` | decimal (14,2) |  | Yearly amount above the budget of the requisition. |
 | `joining_on` | date | yes |  |
 | `expires_on` | date | yes |  |
 | `response` | char (20) |  | One of: not_sent, sent, accepted, declined, withdrawn, expired, superseded |

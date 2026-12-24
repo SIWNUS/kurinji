@@ -29,7 +29,7 @@ def R(key):
 WORKFLOWS = [
     ("requisition", "Manpower requisition", [], [("Department head", DH, 48, []), ("HR", R("hr_exec"), 48, []), ("Finance", R("payroll"), 48, []), ("Management", R("management"), 120, [])]),
     ("headcount-plan", "Headcount plan", [], [("HR head", R("hr_head"), 72, []), ("Management", R("management"), 120, [])]),
-    ("offer", "Job offer", [], [("HR head", R("hr_head"), 24, [])]),
+    ("offer", "Job offer", [], [("HR head", R("hr_head"), 24, []), ("Management, above the budget", R("management"), 48, [c("over_budget", "gt", 0)])]),
     ("correction", "Profile correction", [], [("HR", R("hr_exec"), 72, [])]),
     ("movement", "Employee movement", [], [("Manager", M, 48, []), ("HR head", R("hr_head"), 72, [])]),
     ("probation", "Probation review", [], [("HR", R("hr_exec"), 72, [])]),

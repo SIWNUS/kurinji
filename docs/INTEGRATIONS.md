@@ -10,7 +10,12 @@ Set up connectors under **Integrations** as system administrator. Each has setti
 | XML feed | none, but each board must accept the feed | `/careers/jobs.xml`. Some element names could not be compared with Indeed's page, which refuses automated reading. Let the board validate the feed |
 | Indeed Job Sync | Indeed partner | Written from the published interface; the token address, scope and salary and expiry fields still need a check with Indeed |
 | LinkedIn | LinkedIn partner | Follows LinkedIn's version 202611 (`simpleJobPostings:batchCreate`), read on 23 December 2026. **LinkedIn says it takes no new partners for this interface** and points to Apply Connect |
-| Naukri and others | the board's API access | Generic REST connector |
+| Naukri | paid subscription and a Zwayam Amplify key from the Naukri account manager | Generic REST connector, not tried with a real key |
+| Others | the board's API access | Generic REST connector |
+
+**How a job goes out and people come in.** “Open for applications” sends the job to every connected board at once, and “Close” takes it back. Each board gets its own link to the job page (`?from=<number>`), so a person who applies there arrives here with the name of the board. Boards that send applications themselves use the webhook below. The job's own page shows the state and the number of applications for each board.
+
+**GitHub (optional).** Repositories in resumes are checked without an account, up to 60 questions an hour. A personal access token without any permission raises that to 5,000. Never give the token access to private repositories.
 
 The product never reads job boards by scraping and never signs in to one like a person.
 
@@ -31,6 +36,8 @@ The product never reads job boards by scraping and never signs in to one like a 
 ```
 
 `direction` may be left out. A repeated `id` from the same device is ignored, so a device may send again safely. At most 5,000 at a time. The answer lists accepted, repeated and wrong rows. Purpose `applications`: `{"job": "site-engineer", "name": "", "email": "", "phone": "", "location": "", "cover_note": "", "consent": true}`.
+
+An application may also carry `"experience_years": 5`, `"links": ["https://…"]` and `"resume": {"name": "cv.pdf", "data": "<base64>"}` (PDF or Word). The name of the connector is shown as the place the person came from, so make one connector for each board.
 
 **Signature**, both directions: headers `X-Timestamp` (seconds) and `X-Signature` = HMAC-SHA256 in hexadecimal over `timestamp + "." + body` with the shared secret. Messages older than five minutes are refused.
 

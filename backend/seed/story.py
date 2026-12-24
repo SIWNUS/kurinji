@@ -26,7 +26,7 @@ STEPS = [
      "Open the leave request you just sent and approve it.", "/approvals", ""),
     ("site_supervisor", "Attendance at the gate", "Sites without computers use one shared phone or a camera at the gate, and attendance is taken by face. A photo held up to the camera is meant to be refused, and only workers who agreed are recognised.",
      "Point at “Shared phone”. To show it live, open that page on a phone and register your own face.", "/", "phone"),
-    ("recruiter", "Hiring on one board", "Each column is a stage. Software may suggest, but a person always decides on an offer or a rejection and gives the reason.",
+    ("recruiter", "Hiring on one board", "Each column is a stage. The number on a card is the resume check: how well the resume fits the job, and whether the links in it are real. It advises. A person decides, and gives the reason.",
      "Drag a card to the next column.", "/pipeline", "board"),
     ("hr_exec", "One record for each person", "Job, documents, pay, assets, training and every change with its date are in one place. Nothing is typed twice.",
      "Open “Changes” to show who changed what, and when.", "/people/{person}", ""),

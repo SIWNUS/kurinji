@@ -4,7 +4,7 @@ from core.errors import Problem
 from core.models import Checklist, ChecklistItem, ChecklistTemplateItem, choices_of
 from core.resources import Action, F, Resource, register, simple
 
-from . import flows
+from . import flows, links, screening
 from . import models as m
 
 REC = {"recruiter": "all:vcuxip", "hr_exec": "scope:vcux", "hr_head": "all:vcudxip"}
@@ -31,6 +31,7 @@ class Requisitions(Resource):
             raise Problem("This site belongs to another company.", "site")
         if obj.reason == "replacement" and not obj.replaces_id:
             raise Problem("Choose the person being replaced.", "replaces")
+        flows.check_plan(obj)
         obj.requested_by = obj.requested_by or user.employee
 
 
@@ -104,12 +105,21 @@ class Candidates(Resource):
             from .resume import extract_text
 
             obj.resume_text = extract_text(obj.resume)
+            obj.resume_links = links.in_resume(obj.resume, obj.resume_text)
             obj.save()
+            for app in obj.applications.exclude(stage__in=screening.OVER):
+                screening.queue(app)
+
+    def clean(self, obj, user, created):
+        if obj.pk and obj.resume_id != m.Candidate.objects.filter(pk=obj.pk).values_list("resume", flat=True).first():
+            obj.resume_text, obj.resume_links = "", []  # a new file is read again
 
 
 def move_action(obj, user, data):
     if data["stage"] in ("rejected", "hired", "offered"):
         raise Problem("Use the reject, offer or convert action for this step.", "stage")
+    if data["stage"] == "selected":
+        flows.check_interviewed(obj)
     flows.move(obj, data["stage"], user, data["note"])
     return f"Moved to {flows.LABEL[data['stage']].lower()}."
 
@@ -140,22 +150,26 @@ class Applications(Resource):
     key, module, model = "applications", "recruitment", m.Application
     company_path, site_path, candidate_path = "job__company", "job__site", "candidate"
     help = "One candidate for one job. Move it through the stages from the pipeline screen."
-    list_fields = ("reference", "candidate", "job", "stage", "applied_on", "score")
+    list_fields = ("reference", "candidate", "job", "stage", "applied_on", "check", "score")
     filters, search, date_field = ("job", "stage", "candidate", "eligible", "candidate__source"), ("candidate__name", "reference", "job__title"), "applied_on"
     readonly = ("stage", "rejection_reason", "rejection_note", "eligible", "screening_note")
     deletable = False
     grants = {"recruiter": "all:vcuxp", "hr_exec": "scope:vcxp", "hr_head": "all:vcuxp", "candidate": "own:v"}
     children = (("interviews", "application"), ("scorecards", "interview__application"), ("candidate-assessments", "application"), ("offers", "application"), ("verifications", "application"))
-    computed = {"score": ("Average score", "number", lambda a: average(a))}
+    computed = {"check": ("Resume check", "int", lambda a: a.screening.score if hasattr(a, "screening") else None), "score": ("Interview score", "number", lambda a: average(a))}
     actions = [Action("move", "Move to a stage", move_action, "process", [F("stage", "choice", options=[s for s in m.STAGES if s[0] not in ("rejected", "hired", "offered")], required=True), F("note", "longtext")], when=lambda a: a.stage not in ("hired", "rejected")),
                Action("screen", "Record screening", screen, "process", [F("eligible", "bool", "Meets the requirements"), F("note", "longtext", required=True)], when=lambda a: a.stage in ("applied", "screening")),
                Action("reject", "Reject", reject, "process", [F("reason", "choice", options=choices_of(m.Application, "rejection_reason"), required=True), F("note", "longtext"), F("keep", "bool", "Keep in the talent pool"), F("tell", "bool", "Email the candidate")], when=lambda a: a.stage not in ("hired", "rejected"), danger=True)]
 
     def prepare(self, qs):
-        return qs.prefetch_related("interviews__scorecards")
+        return qs.select_related("screening").prefetch_related("interviews__scorecards")
+
+    def saved(self, obj, user, created):
+        if created:
+            screening.queue(obj)
 
     def hidden_fields(self, access, obj=None):
-        return set() if access.beyond_own(self, "view") else {"screening_note", "eligible", "rejection_note", "rejection_reason", "score"}
+        return set() if access.beyond_own(self, "view") else {"screening_note", "eligible", "rejection_note", "rejection_reason", "score", "check"}
 
     def out(self, obj, access, names=None):
         d = super().out(obj, access, names)
@@ -177,22 +191,31 @@ def interview_done(status):
     return run
 
 
+def record_answer(obj, user, data):
+    flows.answer_interview(obj, data["reply"], data["note"] or "")
+    return "Saved."
+
+
 @register
 class Interviews(Resource):
     key, module, model = "interviews", "recruitment", m.Interview
     company_path, site_path = "application__job__company", "application__job__site"
-    list_fields = ("starts_at", "application", "round", "mode", "place", "panel", "status")
+    list_fields = ("starts_at", "application", "round", "mode", "place", "panel", "status", "reply")
     filters, search, date_field = ("application", "status", "round"), ("application__candidate__name",), "starts_at"
     readonly = ("status",)
     grants = {"recruiter": "all:vcuxp", "hr_exec": "scope:vcup", "hr_head": "all:vcup", "employee": "own:v"}
     children = (("scorecards", "interview"),)
     actions = [Action("complete", "Mark as completed", interview_done("completed"), "process", when=lambda i: i.status == "scheduled", primary=True), Action("no-show", "Candidate did not come", interview_done("no_show"), "process", when=lambda i: i.status == "scheduled"),
+               Action("answer", "Record the candidate's answer", record_answer, "process", [F("reply", "choice", "Answer", True, options=[x for x in choices_of(m.Interview, "reply") if x[0] != "waiting"]), F("note", "text")], when=lambda i: i.status == "scheduled"),
                Action("cancel", "Cancel", interview_done("cancelled"), "process", when=lambda i: i.status == "scheduled", danger=True)]
 
     def own_q(self, access):
         from django.db.models import Q
 
         return Q(pk__in=m.Interview.panel.through.objects.filter(employee__in=access.own_ids).values("interview"))
+
+    def clean(self, obj, user, created):
+        obj._was = None if created else m.Interview.objects.filter(pk=obj.pk).values_list("starts_at", flat=True).first()
 
     def saved(self, obj, user, created):
         import datetime
@@ -205,11 +228,15 @@ class Interviews(Resource):
             if clash:
                 raise Problem(f"{e.name} already has an interview at that time.", "panel")
         when = timezone.localtime(obj.starts_at, timezone.get_fixed_timezone(330))
-        if created:
+        moved = not created and obj.status == "scheduled" and getattr(obj, "_was", obj.starts_at) != obj.starts_at
+        if created or moved:
             if obj.application.stage in ("applied", "screening", "shortlisted", "assessment"):
                 flows.move(obj.application, "hr_interview" if obj.round == "hr" else "interview", user)
-            notify(users_of(obj.panel.all()), f"Interview: {obj.application}", f"{when:%d %b %Y %H:%M}, {obj.place}", f"/r/interviews/{obj.pk}", "recruitment")
-            flows.email_candidate(obj.application.candidate, f"Interview for {obj.application.job}", f"Dear {obj.application.candidate.name},\n\nYour interview is on {when:%d %B %Y at %H:%M} (India time).\n{obj.get_mode_display()}: {obj.place}")
+            obj.reply, obj.reply_note, obj.replied_at = "waiting", "", None
+            obj.save()
+            answer = "" if obj.application.candidate.employee_id else f"\n\nPlease tell us if you can come:\n{flows.signin_link(flows.candidate_user(obj.application.candidate))}"
+            notify(users_of(obj.panel.all()), f"{'New time for the interview' if moved else 'Interview'}: {obj.application}", f"{when:%d %b %Y %H:%M}, {obj.place}", f"/r/interviews/{obj.pk}", "recruitment")
+            flows.email_candidate(obj.application.candidate, f"{'New time: interview' if moved else 'Interview'} for {obj.application.job}", f"Dear {obj.application.candidate.name},\n\nYour interview is on {when:%d %B %Y at %H:%M} (India time).\n{obj.get_mode_display()}: {obj.place}{answer}")
 
 
 @register
@@ -251,7 +278,7 @@ def revise(obj, user, data):
         raise Problem("Enter the new CTC.", "annual_ctc")
     obj.response = "superseded"
     obj.save()
-    new = m.Offer.objects.create(application=obj.application, version=obj.version + 1, revises=obj, designation=obj.designation, grade=obj.grade, category=obj.category, manager=obj.manager, structure=obj.structure, annual_ctc=data["annual_ctc"],
+    new = m.Offer.objects.create(application=obj.application, version=obj.version + 1, revises=obj, designation=obj.designation, grade=obj.grade, category=obj.category, manager=obj.manager, structure=obj.structure, annual_ctc=data["annual_ctc"], over_budget=flows.over_budget(obj.application, data["annual_ctc"]),
                                  breakup=flows.breakup_rows(obj.structure, data["annual_ctc"]), joining_on=data["joining_on"] or obj.joining_on, expires_on=data["expires_on"], created_by=user)
     flows.wf.submit("offer", new, user)
     return {"detail": f"Version {new.version} was sent for approval.", "go": f"/r/offers/{new.pk}"}
@@ -318,11 +345,14 @@ class Offers(Resource):
     def clean(self, obj, user, created):
         if obj.application.stage in ("rejected", "withdrawn", "hired"):
             raise Problem("This application is closed.", "application")
+        if created and obj.application.stage not in ("selected", "offered"):
+            raise Problem("Move the candidate to “Selected” first. That needs a completed interview.", "application")
         if created and m.Offer.objects.filter(application=obj.application, response__in=OPEN).exclude(status__in=["rejected", "withdrawn"]).exists():
             raise Problem("An offer already exists for this application. Revise that one.", "application")
         if obj.expires_on >= obj.joining_on:
             raise Problem("The offer must expire before the joining date.", "expires_on")
         obj.breakup = flows.breakup_rows(obj.structure, obj.annual_ctc)
+        obj.over_budget = flows.over_budget(obj.application, obj.annual_ctc)
 
 
 def check_done(status):

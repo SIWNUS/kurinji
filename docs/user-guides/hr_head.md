@@ -290,11 +290,14 @@ Lists jobs you have access to. Press a row to open it.
 Candidates by stage.
 
 1. Drag a card, or use “Move to”.
-2. Tick two or more candidates to compare them.
-3. Open a card to add an interview, scorecard or offer.
+2. The coloured number is the resume check. Choose “Best score first” or “Turn down” above the board.
+3. Tick two or more candidates to compare them.
+4. Open a card to add an interview, scorecard or offer.
 
 **Good to know**
 
+- “Selected” needs a completed interview.
+- The resume check advises. Nobody is rejected until a person does it.
 - Moving to offered, hired or rejected needs details, so it is done on the candidate's page.
 
 ### Offers

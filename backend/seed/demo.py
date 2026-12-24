@@ -513,11 +513,38 @@ class Demo:
 
         return [(a, b, n) for (a, b), n in Counter((e.department_id, e.designation_id) for e in self.everyone if e.site_id == site.pk and e.status == "active").items()]
 
+    def developers(self, me):
+        """A software job, whose applicants show what the check of links and forms finds. People, accounts and answers are invented."""
+        from talent.models import Application, Candidate, Job, Requisition, Screening
+
+        t, site = self.today, self.site["HO"]
+        req = Requisition.objects.create(title="Web developer", company=site.company, site=site, department=self.dept["IT"], designation=self.desig["EXE"], openings=1, needed_by=t + DAY * 40, budget_ctc=900000, justification="Site reports on the phone", requested_by=self.heads["HR"], status="approved", approved_on=t - DAY * 30)
+        job = Job.objects.create(requisition=req, title=req.title, slug="web-developer", company=site.company, site=site, department=req.department, openings=1, skills=["Python", "Django", "React", "PostgreSQL"], min_experience=3, status="open", posted_on=t - DAY * 20, closes_on=t + DAY * 30, recruiter=me, needs_projects=True,
+                                 body="You will build the tools our sites use every day.\n\n## What you need\n- 3 years of experience\n- Python, Django, React and PostgreSQL\n- Links to projects of your own")
+        repo = dict(fork=False, empty=False, language="Python", stars=3, created=str(t - DAY * 500), pushed=str(t - DAY * 9), commits=184, readme=2400)
+        look = [timezone.now() - DAY * n for n in (4, 3.95, 3)]
+        yes = [{"at": x.isoformat(), "result": "ok", "note": "Public repository."} for x in look[::2]]
+        no = [{"at": x.isoformat(), "result": "gone", "note": "The GitHub account exists, but this repository is private or does not exist."} for x in look]
+        work = "Built the stock app with Python and Django.\nWrote its screens in React.\nMoved 2 million rows to PostgreSQL."
+        for i, (name, years, dates, text, link, checks, facts, channel, says) in enumerate([
+                ("Ishaan Pillai", 4, "Jan 2022 - Present", work, "stock-app", yes, repo, "Careers site", None),
+                ("Ritika Bansal", 5, "Mar 2021 - Present", work, "site-planner", no, {}, "Careers site", None),
+                ("Farhan Qureshi", 4, "Feb 2022 - Present", work, "shop-template", yes, {**repo, "fork": True, "commits": 2}, "Referral", None),
+                ("Lavanya Iyer", 6, "Jun 2024 - Present", "Wrote reports in Python.\nSkills: Python, Django, React, PostgreSQL", "report-tool", yes, {**repo, "commits": 31}, "Careers site", None),
+                ("Naveen Rao", 3, "Jan 2023 - Present", "Built pages with React and Django.", "", [], {}, "Careers site", None),
+                ("Gaurav Sethi", 4, "Jan 2022 - Present", work, "stock-tool", yes, repo, "Careers site", "Someone Else")]):
+            n, url = 9000 + i, f"https://github.com/invented-{name.split()[0].lower()}/{link}"
+            mail = f"candidate{n}@example.com"
+            c = Candidate.objects.create(name=name, email=mail, phone=f"92000{n:05d}", location="Chennai", experience_years=years, notice_days=30, skills=job.skills, source="referral" if channel == "Referral" else "careers_site", consent_at=timezone.now(), resume_links=[url] if link else [],
+                                         resume_text=f"{says or name}\n{'other@example.com' if says else mail}\n{'' if says else f'92000{n:05d}'}\nDeveloper, Example Works, {dates}\n{work if says else text}\n{url if link else ''}")
+            app = Application.objects.create(job=job, candidate=c, reference=f"W{i:05d}", stage="applied", applied_on=t - DAY * 5, stage_since=timezone.now() - DAY * (i % 4), channel=channel, answers={"name": name, "email": mail, "experience_years": str(years)})
+            Screening.objects.create(application=app, links=[{"url": url, "kind": "repo", "given": False, "fixed": True, "checks": checks, "facts": facts}] if link else [])
+
     def hiring(self):
         from django.utils.text import slugify
 
         from core import workflow
-        from talent import flows
+        from talent import flows, screening
         from talent.models import Agency, Application, Candidate, Interview, Job, JobDescription, Offer, Requisition, Scorecard
 
         r, t, me = self.rnd, self.today, self.users["recruiter"]
@@ -549,6 +576,9 @@ class Demo:
                     if done:
                         for p in panel[:2]:
                             Scorecard.objects.create(interview=iv, interviewer=p, scores={"Knowledge": r.randrange(2, 6), "Communication": r.randrange(2, 6), "Safety": r.randrange(2, 6)}, strengths="Clear about past work", concerns="Little experience with planning tools", recommendation=r.choice(["yes", "strong_yes", "no"]))
+        self.developers(me)
+        for app in Application.objects.exclude(stage="hired").select_related("candidate", "job"):
+            screening.run(app, online=False)
         # Positions that were filled in the last months, by people who work here now.
         new = sorted((e for e in self.everyone if e.status == "active" and e.category.code == "STAFF"), key=lambda e: e.joined_on, reverse=True)[:6]
         for i, e in enumerate(new):

@@ -19,11 +19,12 @@ from core.db import atomic
 from core.errors import Problem
 from core.models import Setting
 
+from . import links, screening
 from .flows import email_candidate, move
 from .models import Application, Candidate, Job
 from .resume import basic_facts, extract_text
 
-CONSENT = "I agree that the information in this application is used to consider me for this job, is seen only by the people who hire, and is deleted after the period in the privacy notice unless I am hired."
+CONSENT = "I agree that the information in this application is used to consider me for this job, is seen only by the people who hire, may be compared with the job by software that also opens the links in it, is decided on by a person, and is deleted after the period in the privacy notice unless I am hired."
 
 
 def open_jobs():
@@ -31,7 +32,7 @@ def open_jobs():
     return Job.objects.filter(status="open", external=True).filter(Q(closes_on__isnull=True) | Q(closes_on__gte=today)).select_related("company", "site__state", "department").order_by("-posted_on", "-id")
 
 
-def intake(job, data, source="careers_site", resume=None, user=None, referred_by=None, employee=None):
+def intake(job, data, source="careers_site", resume=None, user=None, referred_by=None, employee=None, channel=""):
     """One application. The same email applying twice to one job returns the first application."""
     email = str(data.get("email", "")).strip().lower()[:254]
     name = " ".join(str(data.get("name", "")).split())[:150]
@@ -60,12 +61,14 @@ def intake(job, data, source="careers_site", resume=None, user=None, referred_by
             except ValueError:
                 pass
         if resume:
-            c.resume, c.resume_text = resume, text
+            c.resume, c.resume_text, c.resume_links = resume, text, links.in_resume(resume, text)
         c.save()
         if resume:
             type(resume).objects.filter(pk=resume.pk).update(owner_resource="candidates", owner_id=c.pk)
-        app = Application.objects.create(job=job, candidate=c, cover_note=str(data.get("cover_note", ""))[:5000], created_by=user)
+        app = Application.objects.create(job=job, candidate=c, cover_note=str(data.get("cover_note", ""))[:5000], created_by=user, channel=channel or {"careers_site": "Careers site", "referral": "Referral", "internal": "Staff job board"}.get(source, ""),
+                                         answers={"name": name, "email": email, "phone": phone, "experience_years": str(data.get("experience_years") or "")[:5], "links": links.unique(re.split(r"[\s,]+", str(data.get("links", ""))[:3000]))})
     emit("applications.created", app)
+    screening.queue(app)
     email_candidate(c, f"We received your application for {job.title}", f"Thank you for applying for {job.title}. Your reference is {app.reference}.\n\nSee your status at any time at {settings.SITE_URL}/careers/status with this reference and your email address.")
     return app
 
@@ -130,14 +133,14 @@ def job_page(request, slug):
         return render(request, "careers/closed.html", base(request, job=job), status=410)
     errors, values = {}, {}
     if request.method == "POST":
-        values = {k: request.POST.get(k, "").strip() for k in ("name", "email", "phone", "location", "experience_years", "cover_note")}
+        values = {k: request.POST.get(k, "").strip() for k in ("name", "email", "phone", "location", "experience_years", "links", "cover_note")}
         try:
             app = apply(request, job, values)
         except Problem as e:
             errors = {e.field or "form": e.message}
         else:
             return redirect(f"/careers/applied?ref={app.reference}")
-    r = render(request, "careers/job.html", base(request, job=job, ld=json_ld(job), errors=errors, values=values, consent=CONSENT, stamp=FORM.sign(job.slug)), status=422 if errors else 200)
+    r = render(request, "careers/job.html", base(request, job=job, ld=json_ld(job), errors=errors, values=values, consent=CONSENT, stamp=FORM.sign(job.slug), via=str(request.POST.get("via") or request.GET.get("from", ""))[:20]), status=422 if errors else 200)
     return r
 
 
@@ -164,11 +167,22 @@ def apply(request, job, values):
     if not f:
         raise Problem("Attach your resume as a PDF or Word file.", "resume")
     doc = store_file(f, None, allowed=["pdf", "docx"])
-    app = intake(job, values, resume=doc)
+    board = channel_of(request.POST.get("via", ""))
+    app = intake(job, values, resume=doc, source="job_portal" if board else "careers_site", channel=board)
     if getattr(app, "repeated", False):  # never shown on screen, because anybody can type somebody else's email address
         email_candidate(app.candidate, f"You have already applied for {job.title}", f"Your reference is {app.reference}. See your status at {settings.SITE_URL}/careers/status")
         raise Problem("This email address has already applied for this job. We have sent the reference to that address.", "email")
     return app
+
+
+def channel_of(mark):
+    """Each job board gets its own address, so an application shows where the person came from."""
+    from core.models import Connector
+
+    if mark == "feed":
+        return "XML job feed"
+    c = Connector.objects.filter(pk=mark).first() if str(mark).isdigit() else None
+    return c.name[:60] if c else ""
 
 
 def applied_page(request):
@@ -221,7 +235,7 @@ def cdata(v):
 def feed(request):
     rows = []
     for j in open_jobs():
-        f = {"title": j.title, "date": timezone.make_aware(timezone.datetime.combine(j.posted_on or timezone.localdate(), timezone.datetime.min.time())).isoformat(), "referencenumber": j.slug, "requisitionid": str(j.requisition_id or j.pk), "url": f"{settings.SITE_URL}/careers/{j.slug}", "company": j.company.name, "sourcename": j.company.name,
+        f = {"title": j.title, "date": timezone.make_aware(timezone.datetime.combine(j.posted_on or timezone.localdate(), timezone.datetime.min.time())).isoformat(), "referencenumber": j.slug, "requisitionid": str(j.requisition_id or j.pk), "url": f"{settings.SITE_URL}/careers/{j.slug}?from=feed", "company": j.company.name, "sourcename": j.company.name,
              "city": j.site.city, "state": j.site.state.name if j.site.state else "", "country": "IN", "postalcode": j.site.pincode, "description": linebreaks(escape(j.body)), "jobtype": j.get_employment_type_display(), "category": j.department.name, "experience": f"{j.min_experience.normalize():f} years" if j.min_experience else ""}
         if j.show_salary and j.salary_min:
             f["salary"] = f"INR {j.salary_min:.0f}" + (f" - {j.salary_max:.0f}" if j.salary_max else "") + " per year"

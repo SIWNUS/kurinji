@@ -219,6 +219,38 @@ def substitute(t, p):
     return t
 
 
+@adapter
+class GitHub(Adapter):
+    key, label, group = "github", "GitHub", "Hiring checks"
+    help = "Optional. Repositories in resumes are checked without it, up to 60 questions an hour. With a personal access token that has no permissions at all, GitHub allows 5,000."
+    secret_label = "Personal access token"
+
+    def test(self, c):
+        self.config(c)
+        r = ok(net.request("GET", "https://api.github.com/rate_limit", headers={"Authorization": f"Bearer {c.secret}"}))
+        return f"GitHub accepted the token: {r.json()['resources']['core']['limit']} questions an hour."
+
+    def send(self, c, operation, payload):
+        return "Nothing is sent to GitHub."
+
+
+def boards(job):
+    """Where one job is listed, and how many people came from there."""
+    from django.db.models import Count
+
+    came = dict(job.applications.order_by().values_list("channel").annotate(n=Count("id")))
+    rows = [{"name": "Careers site", "state": "live" if job.status == "open" and job.external else "off", "note": "" if job.external else "This job is not shown outside.", "came": came.pop("Careers site", 0)},
+            {"name": "Staff job board", "state": "live" if job.status == "open" and job.internal else "off", "note": "", "came": came.pop("Staff job board", 0)}]
+    kinds = {k for k, a in ADAPTERS.items() if a.group == "Job boards"}
+    have = list(Connector.objects.filter(kind__in=kinds).order_by("name"))
+    for c in have:
+        log = c.logs.filter(direction="out", operation__startswith="job.", payload__id=job.slug).order_by("-id").first()
+        state = "not_connected" if not c.enabled or c.status != "connected" else "not_sent" if not log else {"ok": "closed" if log.operation == "job.close" else "sent"}.get(log.status, log.status)
+        rows.append({"name": c.name, "state": state, "note": log.response if log else c.last_error if state == "not_connected" else "", "came": came.pop(c.name[:60], 0)})
+    rows += [{"name": ADAPTERS[k].label, "state": "not_set_up", "note": "", "came": 0} for k in ADAPTERS if k in kinds - {c.kind for c in have}]
+    return rows + [{"name": k or "Added by a recruiter", "state": "", "note": "", "came": n} for k, n in came.items()]
+
+
 # ---------------------------------------------------------------- webhooks
 
 
@@ -264,7 +296,7 @@ class WebhookIn(Adapter):
         return "Messages are arriving."
 
 
-def inbound_punches(data):
+def inbound_punches(data, channel=""):
     """[{code, at (ISO 8601 with offset), id, device, direction}]. The id makes a repeated message harmless."""
     from django.utils.dateparse import parse_datetime
 
@@ -296,7 +328,25 @@ def inbound_punches(data):
     return {"accepted": new, "repeated": len(rows) - new - len(bad), "errors": bad[:100]}
 
 
-def inbound_applications(data):
+def inbound_resume(r):
+    """{"name": "resume.pdf", "data": base64}. The same checks as on the careers site."""
+    import base64
+    import binascii
+
+    from django.core.files.base import ContentFile
+
+    from .services import store_file
+
+    if not isinstance(r, dict) or not r.get("data"):
+        return None
+    try:
+        raw = base64.b64decode(str(r["data"]), validate=True)
+    except binascii.Error:
+        raise Problem("The resume is not valid base64.", "resume") from None
+    return store_file(ContentFile(raw, name=str(r.get("name") or "resume.pdf")[-100:]), None, allowed=["pdf", "docx"])
+
+
+def inbound_applications(data, channel=""):
     from talent.careers import intake
     from talent.models import Job
 
@@ -305,7 +355,8 @@ def inbound_applications(data):
         raise Problem("This job is not open.")
     if not data.get("consent"):
         raise Problem("The candidate's consent is required.")
-    app = intake(job, {k: data.get(k, "") for k in ("name", "email", "phone", "location", "cover_note")}, source="job_portal")
+    links = data.get("links") or ""
+    app = intake(job, {**{k: data.get(k, "") for k in ("name", "email", "phone", "location", "experience_years", "cover_note")}, "links": " ".join(map(str, links)) if isinstance(links, list) else links}, source="job_portal", resume=inbound_resume(data.get("resume")), channel=channel)
     return {"reference": app.reference}
 
 
@@ -322,7 +373,7 @@ def receive(connector_id, headers, body):
         raise Problem("The signature or timestamp is wrong.", code=401)
     try:
         data = json.loads(body)
-        result = INBOUND[c.config["purpose"]](data if isinstance(data, dict) else {})
+        result = INBOUND[c.config["purpose"]](data if isinstance(data, dict) else {}, c.name[:60])
     except (ValueError, KeyError):
         raise Problem("The body is not valid JSON, or the connector has no purpose set.")
     ConnectorLog.objects.create(connector=c, direction="in", operation=c.config["purpose"], status="ok", response=json.dumps(result)[:2000])
@@ -430,7 +481,9 @@ def broadcast(operation, payload):
         return 0
     ids = [c.pk for c in targets(operation)]
     for pk in ids:
-        on_commit(lambda pk=pk: deliver_later.delay(pk, operation, payload))
+        # Every job board gets its own address, so the application shows where the person came from.
+        mine = {**payload, "url": f"{payload['url']}?from={pk}"} if operation.startswith("job.") else payload
+        on_commit(lambda pk=pk, mine=mine: deliver_later.delay(pk, operation, mine))
     return len(ids)
 
 

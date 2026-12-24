@@ -9,6 +9,9 @@ All 32 modules, shared services, AI, careers site, connectors, shared phone, gat
 - The code is public at <https://github.com/SIWNUS/kurinji>. All rights are reserved, see `LICENSE`.
 - Items in `NEEDS_FROM_OWNER.md`, above all the check by a payroll professional.
 
+## Hiring checks
+Built: resume check with score, link checks, form against resume, interview answers, boards on the job page, plan, budget and interview rules. Not tried with a real AI key, a real job board or a real applicant. See `talent/screening.py`, `talent/links.py` and `DECISIONS.md`.
+
 ## Demo
 Built in: one command, one-press sign-in, a guided story and data that stays up to date. See `DEMO.md`. The story is `backend/seed/story.py`.
 

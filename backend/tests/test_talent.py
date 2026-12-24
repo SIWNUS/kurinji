@@ -67,6 +67,13 @@ def apply(rec, job, name, **kw):
     return c, rec.send("post", "r/applications/", {"job": job.pk, "candidate": c["id"]})
 
 
+def interviewed(app):
+    """An interview that was held, which “Selected” needs."""
+    from talent.models import Interview
+
+    Interview.objects.create(application_id=app["id"], starts_at=timezone.now() - DAY, status="completed")
+
+
 def test_recruitment_from_screening_to_selection(web, w, rec, job, today, mailoutbox):
     from talent.models import Application
 
@@ -89,6 +96,7 @@ def test_recruitment_from_screening_to_selection(web, w, rec, job, today, mailou
     rec.send("post", f"r/applications/{b['id']}/do/move/", {"stage": "shortlisted"})
     both = rec.read(f"compare/?ids={a['id']},{b['id']}")
     assert {x["name"] for x in both} == {"Arun", "Bina"} and both[0]["skills_match"] == ["welding"] and both[0]["skills_missing"] == ["piping"]
+    rec.send("post", f"r/interviews/{iv['id']}/do/complete/")
     rec.send("post", f"r/applications/{a['id']}/do/move/", {"stage": "selected"})
     mailoutbox.clear()
     rec.send("post", f"r/applications/{b['id']}/do/reject/", {"reason": "experience", "note": "Try next year", "keep": True, "tell": True})
@@ -138,6 +146,7 @@ def test_offer_revision_acceptance_and_checks(web, w, rec, hr, job, ok, simple, 
     from talent.models import Offer
 
     _, a = apply(rec, job, "Arun")
+    interviewed(a)
     for s in ("shortlisted", "interview", "selected"):
         rec.send("post", f"r/applications/{a['id']}/do/move/", {"stage": s})
     o = offer_for(rec, w, a, today)
@@ -173,6 +182,7 @@ def test_an_offer_can_be_withdrawn_or_declined(web, w, rec, job, ok, simple, tod
 
     for name, how in (("Arun", "withdraw"), ("Bina", "decline")):
         _, a = apply(rec, job, name)
+        interviewed(a)
         rec.send("post", f"r/applications/{a['id']}/do/move/", {"stage": "selected"})
         o = offer_for(rec, w, a, today)
         ok("offers", o["id"])

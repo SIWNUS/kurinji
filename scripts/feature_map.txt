@@ -552,6 +552,14 @@
 + AI | A person decides | AI never hires, rejects, rates, pays or ends employment | audit | A:hidden_instructions
 + AI | Monthly limits and usage by feature | Stops at the limit | /ai-settings,ai-usage | A:monthly_limit
 + Guidance | First tour, checklist, help panel and Show me | Points at real controls | / | E:every screen has help
++ Recruitment | Resume check | Scores each applicant against the written requirements, with the words of the resume that show it | applications,/pipeline | H:ai_must_quote
++ Recruitment | Link check | Opens the links in a resume several times over two days; repositories must be public | applications | H:links_are_found
++ Recruitment | Form against resume | Shows where the form and the resume disagree | applications | H:form_against_resume
++ Recruitment | Where a job is listed | State and applications for each job board, and the site each person came from | jobs | H:every_board
++ Recruitment | Interview answers | The candidate accepts, declines or asks for another time | interviews,/ | H:interview_before
++ Recruitment | Interview before selection | Nobody is selected without a completed interview | applications,/pipeline | H:interview_before
++ Offers | Approval above the budget | Management also approves an offer above the budget of the requisition | offers | H:interview_before
++ Planning | Requests fit the manpower plan | A request above the approved plan is refused with the numbers | requisitions | H:fit_the_manpower_plan
 + Guidance | Demo mode | One press opens the product as any invented person; off unless the server is started for a demo | / | D:one_press
 + Guidance | Guided demo | A story of twelve screens with what to say and do | / | D:every_step
 + Guidance | Living demo data | The day fills up while the demo runs, and missed days are added | / | D:day_fills_up

@@ -2,7 +2,7 @@
 from collections import defaultdict
 from decimal import Decimal
 
-from django.db.models import Count, Q
+from django.db.models import Count, F, OuterRef, Q, Subquery
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import serializers as s
@@ -118,10 +118,40 @@ class SkillMatrix(APIView):
         return Response({"count": n, "skills": [{"id": k, "name": names[k]} for k in cols], "rows": [{"id": p.pk, "code": p.code, "name": p.name, "designation": str(p.designation or ""), "cells": [{"level": have[p.pk].get(k, (None, False))[0], "verified": have[p.pk].get(k, (None, False))[1], "need": need[p.designation_id].get(k)} for k in cols]} for p in people]})
 
 
+def checked(a):
+    s = getattr(a, "screening", None)
+    return {"score": s.score, "advice": s.advice, "advice_label": s.get_advice_display(), "checking": s.status == "checking"} if s else {"score": None, "advice": "", "advice_label": "", "checking": False}
+
+
+class Boards(APIView):
+    @docs("job_boards", "Where a job is listed, and who came from there", tag="Recruitment")
+    def get(self, request, pk):
+        from core.connectors import boards
+
+        access, r = Access.of(request.user), REGISTRY["jobs"]
+        job = access.filter(r).filter(pk=pk).first()
+        if not job or not access.beyond_own(r, "view"):
+            raise Http404
+        return Response(boards(job))
+
+
+class InterviewReply(APIView):
+    @docs("interview_reply", "The candidate says whether they will come", {"reply": s.ChoiceField(["accepted", "declined", "other_time"]), "note": s.CharField(required=False)}, tag="Recruitment")
+    def post(self, request, pk):
+        from talent.flows import answer_interview
+        from talent.models import Interview
+
+        i = Interview.objects.select_related("application__candidate", "application__job__recruiter", "created_by").filter(pk=pk, application__candidate=request.user.candidate_id or 0).first()
+        if not i:
+            raise Http404
+        answer_interview(i, request.data.get("reply"), str(request.data.get("note") or ""))
+        return Response({"detail": "Thank you. The recruiter has your answer."})
+
+
 class Pipeline(APIView):
     @docs("pipeline", "Candidates by stage", tag="Recruitment")
     def get(self, request):
-        from talent.models import STAGES
+        from talent.models import STAGES, Offer
 
         access, r = Access.of(request.user), REGISTRY["applications"]
         if not access.beyond_own(r, "view"):
@@ -131,11 +161,16 @@ class Pipeline(APIView):
             qs = qs.filter(job=request.GET["job"])
         if request.GET.get("q"):
             qs = qs.filter(Q(candidate__name__icontains=request.GET["q"][:80]) | Q(job__title__icontains=request.GET["q"][:80]))
+        if request.GET.get("advice") in ("strong", "possible", "weak", "look", "turn_down"):
+            qs = qs.filter(screening__advice=request.GET["advice"])
         counts = dict(qs.order_by().values_list("stage").annotate(n=Count("id")))
+        # Somebody who said no to an earlier offer is marked, for any job.
+        turned = Offer.objects.filter(application__candidate=OuterRef("candidate"), response="declined").order_by().values("application__candidate").annotate(n=Count("id")).values("n")
+        order = [F("screening__score").desc(nulls_last=True), "-stage_since"] if request.GET.get("sort") == "score" else ["-stage_since"]
         now, out = timezone.now(), []
         for key, label in STAGES:
-            cards = qs.filter(stage=key).select_related("candidate", "job").annotate(score=Count("interviews")).order_by("-stage_since")[:30]
-            out.append({"key": key, "label": label, "count": counts.get(key, 0), "cards": [{"id": a.pk, "name": a.candidate.name, "job": a.job.title, "experience": a.candidate.experience_years, "days": (now - a.stage_since).days, "interviews": a.score, "source": a.candidate.get_source_display()} for a in cards]})
+            cards = qs.filter(stage=key).select_related("candidate", "job", "screening").annotate(rounds=Count("interviews"), before=Subquery(turned)).order_by(*order)[:30]
+            out.append({"key": key, "label": label, "count": counts.get(key, 0), "cards": [{"id": a.pk, "name": a.candidate.name, "job": a.job.title, "experience": a.candidate.experience_years, "days": (now - a.stage_since).days, "interviews": a.rounds, "source": a.channel or a.candidate.get_source_display(), "before": a.before or 0, **checked(a)} for a in cards]})
         return Response(out)
 
 

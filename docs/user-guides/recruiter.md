@@ -56,6 +56,10 @@ The same facts side by side.
 
 Lists interviews you have access to. Press a row to open it.
 
+### Assessments
+
+Lists technical assessments you have access to. Press a row to open it.
+
 ### Scorecards
 
 Lists scorecards you have access to. Press a row to open it.

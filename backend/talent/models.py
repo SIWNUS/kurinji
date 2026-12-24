@@ -57,6 +57,8 @@ class Job(Base):
     show_salary = models.BooleanField(default=False)
     internal = models.BooleanField(default=True, help_text="Show on the internal job board.")
     external = models.BooleanField(default=True, help_text="Show on the careers site and feeds.")
+    needs_projects = models.BooleanField(default=False, verbose_name="Ask for proof of projects", help_text="For software and design jobs. Without a working project link the project score is 0.")
+    criteria = models.JSONField(default=dict, editable=False)
     status = models.CharField(max_length=20, choices=choices("draft", "open", "on_hold", "filled", "closed"), default="draft", db_index=True)
     posted_on = models.DateField(null=True, blank=True)
     closes_on = models.DateField(null=True, blank=True)
@@ -98,6 +100,7 @@ class Candidate(Base):
     qualifications = models.TextField(blank=True)
     resume = models.ForeignKey("core.Document", models.SET_NULL, null=True, blank=True, related_name="+")
     resume_text = models.TextField(blank=True, editable=False)
+    resume_links = models.JSONField(default=list, editable=False)
     source = models.CharField(max_length=20, choices=choices("careers_site", "referral", "agency", "job_portal", "direct", "internal", "import"), default="direct")
     agency = models.ForeignKey(Agency, models.SET_NULL, null=True, blank=True)
     referred_by = models.ForeignKey("people.Employee", models.SET_NULL, null=True, blank=True, related_name="+")
@@ -118,6 +121,8 @@ class Application(Base):
     stage_since = models.DateTimeField(default=timezone.now, editable=False)
     applied_on = models.DateField(default=timezone.localdate, editable=False)
     cover_note = models.TextField(blank=True)
+    channel = models.CharField(max_length=60, blank=True, editable=False, help_text="The site this application came through.")
+    answers = models.JSONField(default=dict, editable=False, verbose_name="Given on the form")
     screening_note = models.TextField(blank=True)
     eligible = models.BooleanField(null=True, blank=True)
     rejection_reason = models.CharField(max_length=30, choices=choices("not_eligible", "skills", "experience", "salary", "position_filled", "failed_assessment", "failed_verification", "candidate_declined", "other"), blank=True)
@@ -147,6 +152,26 @@ class StageChange(models.Model):
     note = models.TextField(blank=True)
 
 
+class Screening(models.Model):
+    """What the software found about one application. It advises. Only a person moves or rejects anybody."""
+
+    AUDIT = False
+    application = models.OneToOneField(Application, models.CASCADE, related_name="screening")
+    status = models.CharField(max_length=20, choices=choices("checking", "done"), default="checking")
+    score = models.PositiveSmallIntegerField(null=True, db_index=True)
+    match = models.PositiveSmallIntegerField(null=True)
+    proof = models.PositiveSmallIntegerField(null=True)
+    advice = models.CharField(max_length=20, choices=[("strong", "Strong"), ("possible", "Possible"), ("weak", "Weak"), ("look", "Look yourself"), ("turn_down", "Turn down")], default="look")
+    reasons = models.JSONField(default=list)
+    requirements = models.JSONField(default=list)
+    differences = models.JSONField(default=list)
+    links = models.JSONField(default=list)
+    by = models.CharField(max_length=10, default="words")
+    note = models.CharField(max_length=300, blank=True)
+    checked_at = models.DateTimeField(null=True)
+    next_check = models.DateTimeField(null=True, db_index=True)
+
+
 class Interview(Base):
     application = models.ForeignKey(Application, models.CASCADE, related_name="interviews")
     round = models.CharField(max_length=20, choices=choices("technical", "manager", "hr", "panel", "final"), default="technical")
@@ -156,6 +181,9 @@ class Interview(Base):
     place = models.CharField(max_length=250, blank=True, help_text="Room or meeting link.")
     panel: models.ManyToManyField = models.ManyToManyField("people.Employee", related_name="interviews")
     status = models.CharField(max_length=20, choices=choices("scheduled", "completed", "cancelled", "no_show"), default="scheduled")
+    reply = models.CharField(max_length=20, choices=choices("waiting", "accepted", "declined", "other_time"), default="waiting", editable=False, verbose_name="Candidate's answer")
+    reply_note = models.CharField(max_length=300, blank=True, editable=False)
+    replied_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     def __str__(self):
         return f"{self.get_round_display()} interview: {self.application}"
@@ -216,6 +244,7 @@ class Offer(Requestable):
     structure = models.ForeignKey("payroll.SalaryStructure", models.PROTECT)
     annual_ctc = Money()
     breakup = models.JSONField(default=list, editable=False)
+    over_budget = Money(editable=False, default=0, help_text="Yearly amount above the budget of the requisition.")
     joining_on = models.DateField()
     expires_on = models.DateField()
     response = models.CharField(max_length=20, choices=choices("not_sent", "sent", "accepted", "declined", "withdrawn", "expired", "superseded"), default="not_sent", editable=False)
